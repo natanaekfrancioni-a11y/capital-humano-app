@@ -1,69 +1,200 @@
-import Image from "next/image";
+'use client';
 
-export default function Home() {
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Boton } from '@/components/ui/Boton';
+import { CampoSeleccion, CampoTexto } from '@/components/ui/Campo';
+import { useAvisos } from '@/components/ui/Dialogo';
+import { ApiError, api } from '@/lib/api';
+import { guardarSesionCandidato, guardarSesionConsultor, useSesionCandidato, useSesionConsultor } from '@/lib/sesion';
+
+type Acceso = 'consultor' | 'candidato';
+
+const TIPOS_DOCUMENTO = ['DNI', 'LE', 'LC', 'PP'].map((t) => ({ valor: t, texto: t }));
+
+/** CU001 - Autenticar usuario */
+export default function IngresoPage() {
+  const router = useRouter();
+  const avisos = useAvisos();
+  const consultor = useSesionConsultor();
+  const candidato = useSesionCandidato();
+
+  const [acceso, setAcceso] = useState<Acceso | null>(null);
+  const [usuario, setUsuario] = useState('');
+  const [contrasena, setContrasena] = useState('');
+  const [tipoDocumento, setTipoDocumento] = useState('DNI');
+  const [nroDocumento, setNroDocumento] = useState('');
+  const [clave, setClave] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  const primerCampo = useRef<HTMLInputElement>(null);
+
+  // Si ya hay una sesión abierta, se retoma.
+  useEffect(() => {
+    if (consultor) router.replace('/inicio');
+    else if (candidato) router.replace('/cuestionario');
+  }, [consultor, candidato, router]);
+
+  useEffect(() => {
+    if (acceso) primerCampo.current?.focus();
+  }, [acceso]);
+
+  function blanquear() {
+    setUsuario('');
+    setContrasena('');
+    setNroDocumento('');
+    setClave('');
+  }
+
+  function salir() {
+    blanquear();
+    setTipoDocumento('DNI');
+    setAcceso(null);
+  }
+
+  async function ingresar(e: FormEvent) {
+    e.preventDefault();
+    if (!acceso || enviando) return;
+    setEnviando(true);
+    try {
+      if (acceso === 'consultor') {
+        const sesion = await api.ingresarConsultor(usuario, contrasena);
+        guardarSesionConsultor(sesion);
+        router.replace('/inicio');
+      } else {
+        const sesion = await api.ingresarCandidato(tipoDocumento, nroDocumento, clave);
+        guardarSesionCandidato(sesion);
+        router.replace('/cuestionario');
+      }
+    } catch (err) {
+      // 5.A / 3.A.2: se muestra el error, se blanquean los campos y se vuelve a pedir el ingreso.
+      if (err instanceof ApiError && !err.sinConexion) {
+        await avisos.abrir({ tipo: 'error', titulo: 'No se pudo ingresar', mensaje: err.message });
+        blanquear();
+        primerCampo.current?.focus();
+      } else {
+        await avisos.error(err, 'No se pudo ingresar');
+      }
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  const completo =
+    acceso === 'consultor'
+      ? usuario.trim() !== '' && contrasena !== ''
+      : acceso === 'candidato' && nroDocumento.trim() !== '' && clave.trim() !== '';
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+    <main className="grid min-h-dvh place-items-center px-4 py-10">
+      <div className="grid w-full max-w-[60rem] items-start gap-10 md:grid-cols-[1fr_minmax(0,27rem)] md:gap-16">
+        <div className="md:pt-10">
+          <p className="text-portada font-extrabold tracking-[-0.02em] text-grafito sm:text-[3.25rem] sm:leading-none">
+            Capit@l Humano
+          </p>
+          <p className="mt-4 max-w-[34ch] text-subtitulo text-grafito-claro">
+            Evaluación de perfiles por competencias para la selección de personal TIC.
           </p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+
+        <form onSubmit={ingresar} className="rounded-[6px] border border-linea bg-papel px-6 py-7 sm:px-8" noValidate>
+          <h1 className="regla-doble pb-3 text-titulo font-extrabold text-grafito">Ingresar</h1>
+
+          <fieldset className="mt-6">
+            <legend className="text-chica font-bold text-grafito">Tipo de acceso</legend>
+            <div className="mt-2 divide-y divide-linea border-y border-linea">
+              {(
+                [
+                  ['consultor', 'Ingresar como consultor', 'Gestión de puestos, preguntas, evaluaciones y reportes.'],
+                  ['candidato', 'Realizar un cuestionario', 'Con el documento y la clave que le entregó la consultora.'],
+                ] as const
+              ).map(([valor, titulo, detalle]) => (
+                <label key={valor} className="flex cursor-pointer items-start gap-3 py-3.5">
+                  <input
+                    type="radio"
+                    name="acceso"
+                    value={valor}
+                    checked={acceso === valor}
+                    onChange={() => {
+                      blanquear();
+                      setAcceso(valor);
+                    }}
+                    className="burbuja burbuja-grande mt-0.5"
+                  />
+                  <span>
+                    <span className="block font-bold text-grafito">{titulo}</span>
+                    <span className="block text-chica text-grafito-claro">{detalle}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
+          {acceso === 'consultor' && (
+            <div className="mt-6 grid gap-4">
+              <CampoTexto
+                ref={primerCampo}
+                etiqueta="Usuario"
+                obligatorio
+                valor={usuario}
+                alCambiar={setUsuario}
+                maxLength={15}
+                autoComplete="username"
+              />
+              <CampoTexto
+                etiqueta="Contraseña"
+                obligatorio
+                type="password"
+                valor={contrasena}
+                alCambiar={setContrasena}
+                mayusculas={false}
+                maxLength={20}
+                autoComplete="current-password"
+              />
+            </div>
+          )}
+
+          {acceso === 'candidato' && (
+            <div className="mt-6 grid gap-4 sm:grid-cols-[7rem_1fr]">
+              <CampoSeleccion
+                etiqueta="Tipo"
+                obligatorio
+                valor={tipoDocumento}
+                alCambiar={setTipoDocumento}
+                opciones={TIPOS_DOCUMENTO}
+                textoVacio="Tipo"
+              />
+              <CampoTexto
+                ref={primerCampo}
+                etiqueta="Número de documento"
+                obligatorio
+                inputMode="numeric"
+                valor={nroDocumento}
+                alCambiar={setNroDocumento}
+                maxLength={25}
+              />
+              <CampoTexto
+                className="sm:col-span-2"
+                etiqueta="Clave del cuestionario"
+                obligatorio
+                type="password"
+                valor={clave}
+                alCambiar={setClave}
+                maxLength={8}
+                ayuda="8 letras y números."
+              />
+            </div>
+          )}
+
+          <div className="mt-7 flex flex-wrap justify-between gap-3 border-t border-linea pt-5">
+            <Boton variante="secundario" onClick={salir} disabled={!acceso}>
+              Salir
+            </Boton>
+            <Boton type="submit" variante="principal" disabled={!acceso || !completo} ocupado={enviando} textoOcupado="Verificando…">
+              {acceso === 'candidato' ? 'Ingresar al cuestionario' : 'Ingresar'}
+            </Boton>
+          </div>
+        </form>
+      </div>
+    </main>
   );
 }
