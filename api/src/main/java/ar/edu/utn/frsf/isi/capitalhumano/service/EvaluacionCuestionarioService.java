@@ -14,6 +14,13 @@ import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.*;
 
+/**
+ * CU025 - Evaluar candidatos y CU026 - Completar cuestionario.
+ *
+ * Genera los cuestionarios de una evaluación con sus claves de ingreso, sortea las preguntas en el
+ * primer ingreso y registra las respuestas bloque por bloque. Lo que se puede hacer en cada momento lo
+ * decide el estado del cuestionario ({@link EstadoCuestionario}, patrón State).
+ */
 @Service
 public class EvaluacionCuestionarioService {
 

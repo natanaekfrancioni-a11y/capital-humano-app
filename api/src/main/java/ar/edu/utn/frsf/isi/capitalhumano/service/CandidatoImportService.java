@@ -14,6 +14,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+/**
+ * CU006 - Importar candidatos desde el CSV del sistema de gestión de candidatos y CV.
+ *
+ * Por cada fila se crea el candidato o, si ya existe su número de candidato, se actualizan sus datos.
+ * La importación es una sola transacción: si una fila es inválida no se guarda ninguna.
+ */
 @Service
 public class CandidatoImportService {
 
@@ -26,6 +32,11 @@ public class CandidatoImportService {
         this.candidatoDao = candidatoDao;
     }
 
+    /**
+     * @param contenidoCsv texto completo del archivo, separado por ';' y con la fila de encabezados
+     * @return resumen con las cantidades creados, actualizados, eliminados y totalProcesados
+     * @throws BusinessException si el archivo está vacío o alguna fila es inválida (indica el número de fila)
+     */
     @Transactional
     public Map<String, Object> importarCsv(String contenidoCsv) {
         if (contenidoCsv == null || contenidoCsv.isBlank()) {
@@ -33,7 +44,7 @@ public class CandidatoImportService {
         }
 
         // Requerimiento especial CU006: la primera fila contiene los nombres de las columnas.
-        String[] lineas = contenidoCsv.replace("﻿", "").split("\r?\n");
+        String[] lineas = contenidoCsv.replace("\uFEFF", "").split("\r?\n");
         List<String> lineasValidas = new ArrayList<>();
         boolean encabezadoOmitido = false;
         for (String linea : lineas) {

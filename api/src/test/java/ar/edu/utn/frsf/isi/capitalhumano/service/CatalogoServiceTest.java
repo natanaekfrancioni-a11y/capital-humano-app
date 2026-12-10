@@ -660,6 +660,8 @@ class CatalogoServiceTest {
                 error(() -> service.crearPregunta(11L, 1L, null, "N", "E", null, ponderaciones(11L, "11", 12L, "-1"))).getMessage());
         assertEquals("Las ponderaciones de las opciones de respuesta deben sumar 10 puntos (actual: 9)",
                 error(() -> service.crearPregunta(11L, 1L, null, "N", "E", null, ponderaciones(11L, "9", 12L, "0"))).getMessage());
+        assertEquals("Las ponderaciones no corresponden a la opción de respuesta seleccionada",
+                error(() -> service.crearPregunta(11L, 1L, null, "N", "E", null, ponderaciones(11L, "5", 21L, "5"))).getMessage());
         assertEquals("La opción de respuesta no posee ítems configurados",
                 error(() -> service.crearPregunta(11L, 5L, null, "N", "E", null, null)).getMessage());
         verify(preguntaDao, never()).save(any());
