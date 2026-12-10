@@ -59,7 +59,6 @@ public abstract class BajaLogica<T> {
 
     /** Paso 3 (gancho): bajas en cascada. Por defecto no hay ninguna. */
     protected void darDeBajaAsociados(T entidad, String usuarioActor) {
-        // Sin elementos asociados.
     }
 
     protected abstract Optional<T> buscarPorId(Long id);

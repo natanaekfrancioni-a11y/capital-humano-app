@@ -146,7 +146,7 @@ public class CatalogoController {
         return ResponseEntity.noContent().build();
     }
 
-    // ------------------------------------------------------------------ Competencias (CU013, CU014, CU015)
+    // Competencias (CU013, CU014, CU015)
 
     public record CompetenciaRequest(String codigo, String nombre, String descripcion, String tipo) {}
 
@@ -177,7 +177,7 @@ public class CatalogoController {
         return ResponseEntity.noContent().build();
     }
 
-    // ------------------------------------------------------------------ Factores (CU017, CU018, CU019)
+    // Factores (CU017, CU018, CU019)
 
     public record FactorRequest(Long competenciaId, String codigo, String nombre, String descripcion, Integer nroOrden) {}
 
@@ -201,7 +201,7 @@ public class CatalogoController {
         return ResponseEntity.noContent().build();
     }
 
-    // ------------------------------------------------------------------ Opciones de respuesta (CU029, CU030, CU031)
+    // Opciones de respuesta (CU029, CU030, CU031)
 
     public record OpcionRespuestaRequest(String nombre, String descripcion, List<ItemOpcionInput> items) {}
 
@@ -226,7 +226,7 @@ public class CatalogoController {
         return ResponseEntity.noContent().build();
     }
 
-    // ------------------------------------------------------------------ Puestos (CU010, CU011)
+    // Puestos (CU010, CU011)
 
     public record ModificarPuestoRequest(
             String nombre,

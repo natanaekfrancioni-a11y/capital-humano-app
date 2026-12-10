@@ -13,6 +13,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * CU001 - Autenticar usuario: consultor (usuario y contraseña) o candidato (documento y clave de ingreso).
+ *
+ * La validación de la contraseña del consultor contra el LDAP está simulada: alcanza con que el usuario
+ * exista y esté activo. Ante cualquier dato incorrecto se informa el mismo mensaje, sin indicar cuál falló.
+ */
 @Service
 public class AuthService {
 

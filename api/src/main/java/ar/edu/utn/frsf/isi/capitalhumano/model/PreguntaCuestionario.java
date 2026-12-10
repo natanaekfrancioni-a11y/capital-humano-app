@@ -1,6 +1,7 @@
 package ar.edu.utn.frsf.isi.capitalhumano.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 
 @Entity
@@ -15,6 +16,8 @@ public class PreguntaCuestionario {
     @JoinColumn(name = "cuestionario_id", nullable = false)
     private Cuestionario cuestionario;
 
+    /** El candidato recibe la pregunta sin las ponderaciones: no debe poder ver qué opción vale más. */
+    @JsonIgnoreProperties("ponderacionesPorDetalle")
     @ManyToOne(fetch = FetchType.EAGER, optional = false)
     @JoinColumn(name = "pregunta_id", nullable = false)
     private Pregunta pregunta;

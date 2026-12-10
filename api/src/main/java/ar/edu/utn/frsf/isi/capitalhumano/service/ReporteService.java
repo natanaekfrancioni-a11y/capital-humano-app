@@ -56,7 +56,7 @@ public class ReporteService {
         this.respuestaDao = respuestaDao;
     }
 
-    // ------------------------------------------------------------------ DTOs
+    // DTOs
 
     public record PuestoResumenDTO(
             Long id, String codigo, String nombre, String empresa,
@@ -94,7 +94,7 @@ public class ReporteService {
             String apellido, String nombre, String tipoDocumento, String nroDocumento, String nroCandidato,
             LocalDateTime fechaFin, BigDecimal puntajeTotal, List<ItemComparativoDTO> competencias) {}
 
-    // ------------------------------------------------------------------ CU028
+    // CU028
 
     /** CU028 pasos 2 a 4: puestos que coinciden con los criterios ("contiene"), con sus conteos. */
     public List<PuestoResumenDTO> buscarPuestos(String codigo, String nombre, String empresa) {
@@ -211,7 +211,7 @@ public class ReporteService {
                 competencias, ordenMerito, noCumplen, restantes);
     }
 
-    // ------------------------------------------------------------------ CU027
+    // CU027
 
     /** CU027 paso 5: candidatos evaluados (cuestionario Completo) en el puesto. */
     public List<CandidatoEvaluadoDTO> listarCandidatosEvaluados(Long puestoId) {
@@ -265,7 +265,7 @@ public class ReporteService {
                 q.getFechaFin(), total, items);
     }
 
-    // ------------------------------------------------------------------ cálculo de puntajes
+    // cálculo de puntajes
 
     /**
      * Algoritmo (3) del CU026: por cada factor se suman las ponderaciones obtenidas y se dividen
@@ -312,8 +312,6 @@ public class ReporteService {
         return porCompetencia.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add)
                 .divide(BigDecimal.valueOf(porCompetencia.size()), 2, RoundingMode.HALF_UP);
     }
-
-    // ------------------------------------------------------------------ auxiliares
 
     /** Agrupa los cuestionarios por evaluación (fecha de creación al segundo), en orden cronológico. */
     private Map<String, List<Cuestionario>> agruparPorEvaluacion(List<Cuestionario> cuestionarios) {

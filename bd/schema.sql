@@ -61,9 +61,7 @@ CREATE TABLE factor (
     descripcion   VARCHAR(255) NOT NULL,
     nro_orden     INTEGER      NOT NULL CHECK (nro_orden > 0),
     activo        BOOLEAN      NOT NULL DEFAULT TRUE,
-    creado_en     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT uq_factor_comp_orden UNIQUE (competencia_id, nro_orden),
-    CONSTRAINT uq_factor_comp_nombre UNIQUE (competencia_id, nombre)
+    creado_en     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE opcion_respuesta (
@@ -85,20 +83,19 @@ CREATE TABLE detalle_opcion_respuesta (
 
 CREATE TABLE pregunta (
     id                 BIGSERIAL PRIMARY KEY,
-    factor_id          BIGSERIAL NOT NULL REFERENCES factor(id),
+    factor_id          BIGINT NOT NULL REFERENCES factor(id),
     opcion_respuesta_id BIGINT   NOT NULL REFERENCES opcion_respuesta(id),
     codigo             VARCHAR(30)  NOT NULL UNIQUE,
     nombre             VARCHAR(120) NOT NULL,
     enunciado          TEXT         NOT NULL,
     descripcion        VARCHAR(255),
     activa             BOOLEAN      NOT NULL DEFAULT TRUE,
-    creado_en          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT uq_pregunta_factor_nombre UNIQUE (factor_id, nombre)
+    creado_en          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE ponderacion_opcion_pregunta (
     id                        BIGSERIAL PRIMARY KEY,
-    pregunta_id               BIGSERIAL NOT NULL REFERENCES pregunta(id) ON DELETE CASCADE,
+    pregunta_id               BIGINT NOT NULL REFERENCES pregunta(id) ON DELETE CASCADE,
     detalle_opcion_respuesta_id BIGINT   NOT NULL REFERENCES detalle_opcion_respuesta(id) ON DELETE CASCADE,
     ponderacion               NUMERIC(5,2) NOT NULL CHECK (ponderacion >= 0),
     CONSTRAINT uq_pond_preg_detalle UNIQUE (pregunta_id, detalle_opcion_respuesta_id)
@@ -116,8 +113,8 @@ CREATE TABLE puesto (
 
 CREATE TABLE puesto_competencia (
     id                 BIGSERIAL PRIMARY KEY,
-    puesto_id          BIGSERIAL NOT NULL REFERENCES puesto(id) ON DELETE CASCADE,
-    competencia_id     BIGSERIAL NOT NULL REFERENCES competencia(id),
+    puesto_id          BIGINT NOT NULL REFERENCES puesto(id) ON DELETE CASCADE,
+    competencia_id     BIGINT NOT NULL REFERENCES competencia(id),
     ponderacion_minima NUMERIC(5,2) NOT NULL CHECK (ponderacion_minima >= 0 AND ponderacion_minima <= 10),
     CONSTRAINT uq_puesto_competencia UNIQUE (puesto_id, competencia_id)
 );
@@ -134,8 +131,8 @@ CREATE TABLE configuracion_cuestionario (
 
 CREATE TABLE cuestionario (
     id                  BIGSERIAL PRIMARY KEY,
-    candidato_id        BIGSERIAL NOT NULL REFERENCES candidato(id),
-    puesto_id           BIGSERIAL NOT NULL REFERENCES puesto(id),
+    candidato_id        BIGINT NOT NULL REFERENCES candidato(id),
+    puesto_id           BIGINT NOT NULL REFERENCES puesto(id),
     clave_acceso        VARCHAR(8)   NOT NULL,
     estado              VARCHAR(20)  NOT NULL CHECK (estado IN ('ACTIVO', 'EN_PROCESO', 'COMPLETO', 'INCOMPLETO', 'SIN_CONTESTAR')),
     bloque_actual       INTEGER      NOT NULL DEFAULT 1 CHECK (bloque_actual >= 1),
@@ -150,10 +147,10 @@ CREATE TABLE cuestionario (
 
 CREATE TABLE pregunta_cuestionario (
     id             BIGSERIAL PRIMARY KEY,
-    cuestionario_id BIGSERIAL NOT NULL REFERENCES cuestionario(id) ON DELETE CASCADE,
-    pregunta_id    BIGSERIAL NOT NULL REFERENCES pregunta(id),
-    factor_id      BIGSERIAL NOT NULL REFERENCES factor(id),
-    competencia_id BIGSERIAL NOT NULL REFERENCES competencia(id),
+    cuestionario_id BIGINT NOT NULL REFERENCES cuestionario(id) ON DELETE CASCADE,
+    pregunta_id    BIGINT NOT NULL REFERENCES pregunta(id),
+    factor_id      BIGINT NOT NULL REFERENCES factor(id),
+    competencia_id BIGINT NOT NULL REFERENCES competencia(id),
     nro_bloque     INTEGER      NOT NULL CHECK (nro_bloque >= 1),
     orden_visual   INTEGER      NOT NULL CHECK (orden_visual >= 1),
     respondida     BOOLEAN      NOT NULL DEFAULT FALSE,
@@ -162,7 +159,7 @@ CREATE TABLE pregunta_cuestionario (
 
 CREATE TABLE respuesta_cuestionario (
     id                        BIGSERIAL PRIMARY KEY,
-    pregunta_cuestionario_id  BIGSERIAL NOT NULL UNIQUE REFERENCES pregunta_cuestionario(id) ON DELETE CASCADE,
+    pregunta_cuestionario_id  BIGINT NOT NULL UNIQUE REFERENCES pregunta_cuestionario(id) ON DELETE CASCADE,
     detalle_opcion_respuesta_id BIGINT   NOT NULL REFERENCES detalle_opcion_respuesta(id),
     ponderacion_obtenida      NUMERIC(5,2) NOT NULL CHECK (ponderacion_obtenida >= 0),
     respondida_en             TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -171,7 +168,7 @@ CREATE TABLE respuesta_cuestionario (
 CREATE TABLE auditoria_eliminacion (
     id              BIGSERIAL PRIMARY KEY,
     entidad         VARCHAR(50)  NOT NULL,
-    entidad_id      BIGSERIAL NOT NULL,
+    entidad_id      BIGINT NOT NULL,
     identificador   VARCHAR(120) NOT NULL,
     usuario_actor   VARCHAR(50)  NOT NULL,
     fecha_hora      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -182,3 +179,8 @@ CREATE INDEX idx_cuestionario_candidato_estado ON cuestionario(candidato_id, est
 CREATE INDEX idx_cuestionario_puesto_estado    ON cuestionario(puesto_id, estado);
 CREATE INDEX idx_factor_competencia            ON factor(competencia_id);
 CREATE INDEX idx_pregunta_factor               ON pregunta(factor_id);
+
+-- Nombre y orden únicos solo entre los registros activos: después de una baja lógica se pueden reutilizar.
+CREATE UNIQUE INDEX uq_factor_comp_orden      ON factor(competencia_id, nro_orden) WHERE activo;
+CREATE UNIQUE INDEX uq_factor_comp_nombre     ON factor(competencia_id, nombre)    WHERE activo;
+CREATE UNIQUE INDEX uq_pregunta_factor_nombre ON pregunta(factor_id, nombre)       WHERE activa;

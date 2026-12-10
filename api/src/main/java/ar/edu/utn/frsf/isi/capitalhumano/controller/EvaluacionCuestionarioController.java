@@ -51,7 +51,7 @@ public class EvaluacionCuestionarioController {
 
     public record ResponderBloqueRequest(List<RespuestaItemInput> respuestas) {}
 
-    // ---------------------------------------------------------------- CU025 - Evaluar a candidatos
+    // CU025 - Evaluar a candidatos
 
     @GetMapping("/candidatos")
     public ResponseEntity<List<Candidato>> buscarCandidatos(
@@ -92,7 +92,7 @@ public class EvaluacionCuestionarioController {
         return ResponseEntity.status(HttpStatus.CREATED).body(creados);
     }
 
-    // ---------------------------------------------------------------- CU026 - Completar cuestionario
+    // CU026 - Completar cuestionario
 
     /** Instrucciones y parámetros del cuestionario (repositorio de configuraciones). */
     @GetMapping("/configuracion")
@@ -117,7 +117,7 @@ public class EvaluacionCuestionarioController {
         );
     }
 
-    // ---------------------------------------------------------------- CU028 (compatibilidad)
+    // CU028 (compatibilidad)
 
     /** Se mantiene por compatibilidad; el reporte completo está en /api/reportes/orden-merito. */
     @GetMapping("/orden-merito")

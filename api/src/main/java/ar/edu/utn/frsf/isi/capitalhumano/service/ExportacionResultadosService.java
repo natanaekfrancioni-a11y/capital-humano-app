@@ -144,7 +144,7 @@ public class ExportacionResultadosService {
     }
 
     private Puesto buscarPuesto(Long puestoId) {
-        if (puestoId == null) { // 6.A
+        if (puestoId == null) {
             throw new BusinessException("Debe seleccionar una función");
         }
         return puestoDao.findById(puestoId)

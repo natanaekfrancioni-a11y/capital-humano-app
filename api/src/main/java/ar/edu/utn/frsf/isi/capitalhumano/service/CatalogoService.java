@@ -15,6 +15,13 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.*;
 
+/**
+ * Catálogo de la consultora: competencias (CU012 a CU015), factores (CU016 a CU019), opciones de respuesta
+ * (CU024, CU029 a CU031), preguntas (CU020 a CU023) y puestos (CU008 a CU011).
+ *
+ * Los textos se guardan en mayúsculas. Todas las bajas son lógicas y se delegan en las subclases de
+ * {@link BajaLogica} (patrón Template Method).
+ */
 @Service
 public class CatalogoService {
 
@@ -460,6 +467,12 @@ public class CatalogoService {
             return mapa;
         }
 
+        Set<Long> idsDeLaOpcion = new HashSet<>();
+        op.getDetalles().forEach(det -> idsDeLaOpcion.add(det.getId()));
+        if (!idsDeLaOpcion.containsAll(ponderaciones.keySet())) {
+            throw new BusinessException("Las ponderaciones no corresponden a la opción de respuesta seleccionada");
+        }
+
         BigDecimal suma = BigDecimal.ZERO;
         Map<Long, BigDecimal> resultado = new LinkedHashMap<>();
         for (Map.Entry<Long, BigDecimal> e : ponderaciones.entrySet()) {
@@ -548,7 +561,7 @@ public class CatalogoService {
         return puestoDao.save(puesto);
     }
 
-    // ------------------------------------------------------------------ Factores (CU018)
+    // Factores (CU018)
 
     @Transactional
     public Factor modificarFactor(Long id, String nombre, String descripcion, Integer nroOrden) {
@@ -584,14 +597,14 @@ public class CatalogoService {
         return factorDao.save(f);
     }
 
-    // ------------------------------------------------------------------ Opciones de respuesta (CU031)
+    // Opciones de respuesta (CU031)
 
     @Transactional
     public void darBajaOpcionRespuesta(Long id, String usuarioActor) {
         bajaOpcionRespuesta.ejecutar(id, usuarioActor);
     }
 
-    // ------------------------------------------------------------------ Puestos (CU010 y CU011)
+    // Puestos (CU010 y CU011)
 
     @Transactional
     public Puesto modificarPuesto(
