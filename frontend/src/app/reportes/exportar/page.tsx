@@ -62,10 +62,11 @@ function ExportarResultados() {
   }, [avisos]);
 
   const empresas = useMemo(() => [...new Set(todos.map((p) => p.empresa))].sort(), [todos]);
-  const nombresPuestos = useMemo(
-    () => [...new Set(todos.filter((p) => contiene(p.empresa, filtros.empresa)).map((p) => p.nombre))].sort(),
-    [todos, filtros.empresa],
-  );
+  const nombresPuestos = useMemo(() => {
+    const porEmpresa = todos.filter((p) => contiene(p.empresa, filtros.empresa));
+    const fuente = porEmpresa.length > 0 ? porEmpresa : todos;
+    return [...new Set(fuente.map((p) => p.nombre))].sort();
+  }, [todos, filtros.empresa]);
   const funcion = funciones?.find((f) => f.id === puestoId) ?? null;
   const cambiar = (campo: keyof Filtros) => (valor: string) => setFiltros((f) => ({ ...f, [campo]: valor }));
 
@@ -95,10 +96,11 @@ function ExportarResultados() {
     }
   }
 
-  // Pasos 4 y 5: candidatos evaluados (cuestionario completo) en la función elegida.
-  async function elegirFuncion(id: number) {
+  // Pasos 4 y 5: candidatos evaluados (cuestionario completo) en la función elegida (o limpia si se desmarca).
+  async function elegirFuncion(id: number | null) {
     setPuestoId(id);
     setCandidatos(null);
+    if (id === null) return;
     try {
       setCandidatos(await api.candidatosExportables(id, periodo));
     } catch (err) {
@@ -132,7 +134,7 @@ function ExportarResultados() {
     if (!archivo) return;
     const nombreFinal = nombre.toLowerCase().endsWith('.csv') ? nombre : `${nombre}.csv`;
     // La marca BOM al principio hace que Excel lea el archivo como UTF-8 y muestre bien los acentos.
-    const datos = new Blob(['﻿', archivo.contenido], { type: 'text/csv;charset=utf-8' });
+    const datos = new Blob(['\uFEFF', archivo.contenido], { type: 'text/csv;charset=utf-8' });
     if (carpeta) await guardarEnCarpeta(carpeta, nombreFinal, datos);
     else descargar(nombreFinal, datos);
     setArchivo(null);
@@ -169,9 +171,17 @@ function ExportarResultados() {
             valor={filtros.nombre}
             alCambiar={cambiar('nombre')}
             opciones={nombresPuestos}
+            opcionVacia="(Vacío)"
             maxLength={50}
           />
-          <CampoCombo etiqueta="Empresa" valor={filtros.empresa} alCambiar={cambiar('empresa')} opciones={empresas} maxLength={50} />
+          <CampoCombo
+            etiqueta="Empresa"
+            valor={filtros.empresa}
+            alCambiar={cambiar('empresa')}
+            opciones={empresas}
+            opcionVacia="(Vacío)"
+            maxLength={50}
+          />
           <CampoTexto
             etiqueta="Finalizado desde"
             type="date"
@@ -211,8 +221,9 @@ function ExportarResultados() {
             seleccion={{
               modo: 'unica',
               nombre: 'funcion',
+              deseleccionable: true,
               seleccionadas: puestoId === null ? [] : [puestoId],
-              alCambiar: (ids) => elegirFuncion(Number(ids[0])),
+              alCambiar: (ids) => elegirFuncion(ids.length === 0 ? null : Number(ids[0])),
               etiquetaFila: (p) => `Seleccionar la función ${p.nombre} de ${p.empresa}`,
             }}
             vacio={funciones === null ? 'Complete al menos un filtro y presione Buscar.' : 'No hay funciones que coincidan con los filtros.'}

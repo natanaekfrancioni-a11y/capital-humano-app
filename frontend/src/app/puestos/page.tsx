@@ -101,8 +101,9 @@ function Puestos({ usuario }: { usuario: string }) {
           seleccion={{
             modo: 'unica',
             nombre: 'puesto',
+            deseleccionable: true,
             seleccionadas: b.seleccion === null ? [] : [b.seleccion],
-            alCambiar: (ids) => b.setSeleccion(Number(ids[0])),
+            alCambiar: (ids) => b.setSeleccion(ids.length === 0 ? null : Number(ids[0])),
             etiquetaFila: (p) => `Seleccionar el puesto ${p.nombre}`,
           }}
           vacio={b.resultados === null ? 'Complete un criterio y presione Buscar.' : 'No hay puestos que coincidan.'}

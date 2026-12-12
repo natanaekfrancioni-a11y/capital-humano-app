@@ -233,6 +233,8 @@ type ComboProps = Marco & {
   alCambiar: (valor: string) => void;
   /** Valores sugeridos. Se puede elegir uno o escribir parte de un nombre. */
   opciones: string[];
+  /** Si se define, agrega una primera opción en el desplegable que vacía el campo (`""`). */
+  opcionVacia?: string;
   disabled?: boolean;
   maxLength?: number;
   placeholder?: string;
@@ -256,6 +258,7 @@ export function CampoCombo({
   valor,
   alCambiar,
   opciones,
+  opcionVacia,
   disabled,
   maxLength,
   placeholder,
@@ -273,6 +276,12 @@ export function CampoCombo({
 
   const texto = valor.trim().toLocaleUpperCase('es-AR');
   const visibles = filtrar && texto ? opciones.filter((o) => coincide(o, texto)) : opciones;
+  const mostrarVacia = opcionVacia !== undefined && (!filtrar || !texto);
+
+  const items: { valor: string; etiqueta: string; esVacia: boolean }[] = [
+    ...(mostrarVacia ? [{ valor: '', etiqueta: opcionVacia, esVacia: true }] : []),
+    ...visibles.map((o) => ({ valor: o, etiqueta: o, esVacia: false })),
+  ];
 
   useEffect(() => {
     if (!abierto) return;
@@ -293,7 +302,12 @@ export function CampoCombo({
   /** Abre la lista completa y marca el valor actual, si está en la lista. */
   function abrirCompleta() {
     setFiltrar(false);
-    setActivo(opciones.indexOf(valor));
+    const idxOpcion = opciones.indexOf(valor);
+    if (opcionVacia !== undefined) {
+      setActivo(valor === '' ? 0 : idxOpcion >= 0 ? idxOpcion + 1 : -1);
+    } else {
+      setActivo(idxOpcion);
+    }
     setAbierto(true);
   }
 
@@ -302,8 +316,8 @@ export function CampoCombo({
     setActivo(-1);
   }
 
-  function elegir(opcion: string) {
-    alCambiar(opcion);
+  function elegir(nuevoValor: string) {
+    alCambiar(nuevoValor);
     cerrar();
     inputRef.current?.focus();
   }
@@ -315,14 +329,14 @@ export function CampoCombo({
         abrirCompleta();
         return;
       }
-      if (visibles.length === 0) return;
+      if (items.length === 0) return;
       const paso = e.key === 'ArrowDown' ? 1 : -1;
-      setActivo((a) => (a < 0 ? (paso === 1 ? 0 : visibles.length - 1) : (a + paso + visibles.length) % visibles.length));
+      setActivo((a) => (a < 0 ? (paso === 1 ? 0 : items.length - 1) : (a + paso + items.length) % items.length));
     } else if (e.key === 'Enter') {
       // Sin una opción marcada, Enter sigue de largo y envía el formulario (Buscar).
-      if (abierto && activo >= 0 && activo < visibles.length) {
+      if (abierto && activo >= 0 && activo < items.length) {
         e.preventDefault();
-        elegir(visibles[activo]);
+        elegir(items[activo].valor);
       }
     } else if (e.key === 'Escape') {
       if (abierto) {
@@ -388,32 +402,35 @@ export function CampoCombo({
             aria-label={etiqueta}
             className="absolute inset-x-0 top-[calc(100%+4px)] z-30 max-h-64 overflow-y-auto rounded-[4px] border border-grafito-claro bg-papel py-1 shadow-[0_10px_28px_rgba(37,39,45,0.16)]"
           >
-            {visibles.length === 0 ? (
+            {items.length === 0 ? (
               <li role="option" aria-selected={false} aria-disabled="true" className="px-3 py-2 text-chica text-grafito-claro">
                 {textoSinCoincidencias}
               </li>
             ) : (
-              visibles.map((o, i) => (
-                <li
-                  key={o}
-                  id={`${listaId}-${i}`}
-                  role="option"
-                  aria-selected={o === valor}
-                  onPointerDown={(e) => e.preventDefault()}
-                  onPointerMove={() => setActivo(i)}
-                  onClick={() => elegir(o)}
-                  className={`dato flex cursor-pointer items-center justify-between gap-3 px-3 py-2 text-cuerpo ${
-                    i === activo ? 'bg-rosa-marcado' : ''
-                  } ${o === valor ? 'font-bold' : ''}`}
-                >
-                  <span>{o}</span>
-                  {o === valor && (
-                    <svg viewBox="0 0 16 16" aria-hidden="true" className="h-4 w-4 shrink-0 text-tinta">
-                      <path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                  )}
-                </li>
-              ))
+              items.map((item, i) => {
+                const seleccionado = item.valor === valor;
+                return (
+                  <li
+                    key={item.esVacia ? '__vacia__' : item.valor}
+                    id={`${listaId}-${i}`}
+                    role="option"
+                    aria-selected={seleccionado}
+                    onPointerDown={(e) => e.preventDefault()}
+                    onPointerMove={() => setActivo(i)}
+                    onClick={() => elegir(item.valor)}
+                    className={`flex cursor-pointer items-center justify-between gap-3 px-3 py-2 text-cuerpo ${
+                      item.esVacia ? 'italic text-grafito-claro' : 'dato'
+                    } ${i === activo ? 'bg-rosa-marcado' : ''} ${seleccionado ? 'font-bold' : ''}`}
+                  >
+                    <span>{item.etiqueta}</span>
+                    {seleccionado && (
+                      <svg viewBox="0 0 16 16" aria-hidden="true" className="h-4 w-4 shrink-0 text-tinta">
+                        <path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                    )}
+                  </li>
+                );
+              })
             )}
           </ul>
         )}
