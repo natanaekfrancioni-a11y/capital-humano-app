@@ -99,8 +99,9 @@ function Competencias({ usuario }: { usuario: string }) {
           seleccion={{
             modo: 'unica',
             nombre: 'competencia',
+            deseleccionable: true,
             seleccionadas: b.seleccion === null ? [] : [b.seleccion],
-            alCambiar: (ids) => b.setSeleccion(Number(ids[0])),
+            alCambiar: (ids) => b.setSeleccion(ids.length === 0 ? null : Number(ids[0])),
             etiquetaFila: (c) => `Seleccionar la competencia ${c.nombre}`,
           }}
           vacio={b.resultados === null ? 'Presione Buscar para ver las competencias.' : 'No hay competencias con ese nombre.'}
