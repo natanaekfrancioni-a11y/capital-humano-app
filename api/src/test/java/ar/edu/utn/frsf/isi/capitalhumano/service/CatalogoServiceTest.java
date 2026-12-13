@@ -380,6 +380,58 @@ class CatalogoServiceTest {
     }
 
     @Test
+    void modificarFactor_otraCompetencia_loMueveYValidaContraLaNueva() {
+        when(factorDao.findById(11L)).thenReturn(Optional.of(planificacion));
+        when(competenciaDao.findById(2L)).thenReturn(Optional.of(le));
+        when(factorDao.findByCompetenciaIdAndActivoTrueOrderByNroOrdenAsc(2L)).thenReturn(List.of(comunicacion));
+        when(factorDao.save(planificacion)).thenReturn(planificacion);
+
+        // El orden 2 lo usa RIESGOS en la competencia vieja, pero en LEALTAD está libre.
+        Factor f = service.modificarFactor(11L, 2L, "planificacion", "d", 2);
+
+        assertEquals(le, f.getCompetencia());
+        assertEquals(2, f.getNroOrden());
+        verify(factorDao, never()).findByCompetenciaIdAndActivoTrueOrderByNroOrdenAsc(1L);
+    }
+
+    @Test
+    void modificarFactor_otraCompetencia_nombreUOrdenRepetidoEnLaNueva_noSePermite() {
+        when(factorDao.findById(11L)).thenReturn(Optional.of(planificacion));
+        when(competenciaDao.findById(2L)).thenReturn(Optional.of(le));
+        when(factorDao.findByCompetenciaIdAndActivoTrueOrderByNroOrdenAsc(2L)).thenReturn(List.of(comunicacion));
+
+        assertEquals("El número de orden ya existe para la competencia seleccionada",
+                error(() -> service.modificarFactor(11L, 2L, "PLANIFICACION", "D", 1)).getMessage());
+        assertEquals("El nombre de factor ya existe para la competencia seleccionada",
+                error(() -> service.modificarFactor(11L, 2L, "comunicacion", "D", 5)).getMessage());
+        assertEquals(gp, planificacion.getCompetencia());
+        verify(factorDao, never()).save(any());
+    }
+
+    @Test
+    void modificarFactor_competenciaInexistenteOInactiva_informa() {
+        when(factorDao.findById(11L)).thenReturn(Optional.of(planificacion));
+        assertEquals("Competencia no encontrada",
+                error(() -> service.modificarFactor(11L, 9L, "PLANIFICACION", "D", 1)).getMessage());
+
+        tl.setActiva(false);
+        when(competenciaDao.findById(3L)).thenReturn(Optional.of(tl));
+        assertEquals("Competencia no encontrada",
+                error(() -> service.modificarFactor(11L, 3L, "PLANIFICACION", "D", 1)).getMessage());
+        verify(factorDao, never()).save(any());
+    }
+
+    @Test
+    void modificarFactor_mismaCompetencia_noLaVuelveABuscar() {
+        when(factorDao.findById(11L)).thenReturn(Optional.of(planificacion));
+        when(factorDao.findByCompetenciaIdAndActivoTrueOrderByNroOrdenAsc(1L)).thenReturn(List.of(planificacion, riesgos));
+        when(factorDao.save(planificacion)).thenReturn(planificacion);
+
+        assertEquals(gp, service.modificarFactor(11L, 1L, "PLANIFICACION", "D", 1).getCompetencia());
+        verify(competenciaDao, never()).findById(any());
+    }
+
+    @Test
     void darBajaFactor_tambienDaDeBajaSusPreguntasYAuditaCadaUna() {
         assertEquals("Factor no encontrado", error(() -> service.darBajaFactor(99L, "MGOMEZ")).getMessage());
         when(factorDao.findById(11L)).thenReturn(Optional.of(planificacion));

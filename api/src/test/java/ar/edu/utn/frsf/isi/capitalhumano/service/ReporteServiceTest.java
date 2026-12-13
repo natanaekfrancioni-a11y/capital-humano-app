@@ -238,6 +238,48 @@ class ReporteServiceTest {
     }
 
     @Test
+    void ordenDeMerito_variasEvaluaciones_juntaSusCuestionariosSinRepetir() {
+        // Tercera evaluación: un solo candidato completo, generado después de las otras dos.
+        Cuestionario medina = cuestionario(10L, "MEDINA", "COMPLETO", EVALUACION_2.plusDays(3), "10", "10", "10", "10");
+        List<Cuestionario> lista = new ArrayList<>(todos());
+        lista.add(medina);
+        when(puestoDao.findById(1L)).thenReturn(Optional.of(pm));
+        when(cuestionarioDao.findByPuestoIdOrderByIdAsc(1L)).thenReturn(lista);
+        respuestasGuardadas();
+
+        ReporteOrdenMeritoDTO reporte = service.emitirOrdenDeMerito(1L, " eva-003 , EVA-001,,eva-003", "X");
+
+        assertEquals("EVA-003,EVA-001", reporte.evaluacion());
+        assertEquals(List.of("MEDINA", "SOSA"), apellidos(reporte.ordenMerito()));
+        assertEquals(List.of("GUTIERREZ"), apellidos(reporte.noAlcanzanMinimo()));
+        assertTrue(reporte.restantes().isEmpty());
+    }
+
+    @Test
+    void ordenDeMerito_todasLasEvaluacionesMarcadasUnaPorUna_seInformaComoTodas() {
+        when(puestoDao.findById(1L)).thenReturn(Optional.of(pm));
+        when(cuestionarioDao.findByPuestoIdOrderByIdAsc(1L)).thenReturn(todos());
+        respuestasGuardadas();
+
+        ReporteOrdenMeritoDTO reporte = service.emitirOrdenDeMerito(1L, "EVA-001,EVA-002", "X");
+
+        assertEquals("TODAS", reporte.evaluacion());
+        assertEquals(List.of("BENITEZ", "SOSA"), apellidos(reporte.ordenMerito()));
+        assertEquals(4, reporte.restantes().size());
+    }
+
+    @Test
+    void ordenDeMerito_listaSinCodigosOConUnoInexistente_informa() {
+        when(puestoDao.findById(1L)).thenReturn(Optional.of(pm));
+        when(cuestionarioDao.findByPuestoIdOrderByIdAsc(1L)).thenReturn(todos());
+
+        assertEquals("Debe seleccionar al menos una evaluación.",
+                assertThrows(BusinessException.class, () -> service.emitirOrdenDeMerito(1L, " , ,", "X")).getMessage());
+        assertEquals("La evaluación EVA-009 no existe para el puesto seleccionado",
+                assertThrows(BusinessException.class, () -> service.emitirOrdenDeMerito(1L, "EVA-001,EVA-009", "X")).getMessage());
+    }
+
+    @Test
     void ordenDeMerito_completoSinRespuestas_quedaConPuntajeCeroYNoAlcanzaLosMinimos() {
         Cuestionario vacio = cuestionario(9L, "VACIO", "COMPLETO", EVALUACION_1);
         when(puestoDao.findById(1L)).thenReturn(Optional.of(pm));

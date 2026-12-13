@@ -565,6 +565,15 @@ public class CatalogoService {
 
     @Transactional
     public Factor modificarFactor(Long id, String nombre, String descripcion, Integer nroOrden) {
+        return modificarFactor(id, null, nombre, descripcion, nroOrden);
+    }
+
+    /**
+     * CU018: modifica nombre, descripción, número de orden y, si se envía otra, la competencia del factor.
+     * Las validaciones de nombre y orden repetidos se hacen contra los factores de la competencia final.
+     */
+    @Transactional
+    public Factor modificarFactor(Long id, Long competenciaId, String nombre, String descripcion, Integer nroOrden) {
         Factor f = factorDao.findById(id)
                 .filter(Factor::isActivo)
                 .orElseThrow(() -> new BusinessException("Factor no encontrado"));
@@ -579,18 +588,26 @@ public class CatalogoService {
             throw new BusinessException("Datos incompletos al modificar factor", errores);
         }
 
-        Long competenciaId = f.getCompetencia().getId();
-        boolean nombreRepetido = factorDao.findByCompetenciaIdAndActivoTrueOrderByNroOrdenAsc(competenciaId).stream()
+        Competencia destino = f.getCompetencia();
+        if (competenciaId != null && !competenciaId.equals(destino.getId())) {
+            destino = competenciaDao.findById(competenciaId)
+                    .filter(Competencia::isActiva)
+                    .orElseThrow(() -> new BusinessException("Competencia no encontrada"));
+        }
+
+        List<Factor> hermanos = factorDao.findByCompetenciaIdAndActivoTrueOrderByNroOrdenAsc(destino.getId());
+        boolean nombreRepetido = hermanos.stream()
                 .anyMatch(otro -> !otro.getId().equals(id) && otro.getNombre().equalsIgnoreCase(nom));
         if (nombreRepetido) {
             throw new BusinessException("El nombre de factor ya existe para la competencia seleccionada");
         }
-        boolean ordenRepetido = factorDao.findByCompetenciaIdAndActivoTrueOrderByNroOrdenAsc(competenciaId).stream()
+        boolean ordenRepetido = hermanos.stream()
                 .anyMatch(otro -> !otro.getId().equals(id) && otro.getNroOrden().equals(nroOrden));
         if (ordenRepetido) {
             throw new BusinessException("El número de orden ya existe para la competencia seleccionada");
         }
 
+        f.setCompetencia(destino);
         f.setNombre(nom);
         f.setDescripcion(desc);
         f.setNroOrden(nroOrden);

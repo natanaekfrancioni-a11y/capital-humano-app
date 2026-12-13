@@ -320,7 +320,8 @@ export function CampoCombo({
   function elegir(nuevoValor: string) {
     alCambiar(nuevoValor);
     cerrar();
-    inputRef.current?.focus();
+    // Se busca el input por id (no por ref) porque elegir() se pasa a cada opción de la lista.
+    document.getElementById(campoId)?.focus();
   }
 
   function alTeclear(e: KeyboardEvent<HTMLInputElement>) {

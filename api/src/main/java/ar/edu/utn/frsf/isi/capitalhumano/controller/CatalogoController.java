@@ -190,7 +190,7 @@ public class CatalogoController {
 
     @PutMapping("/factores/{id}")
     public ResponseEntity<Factor> modificarFactor(@PathVariable Long id, @RequestBody FactorRequest req) {
-        return ResponseEntity.ok(catalogoService.modificarFactor(id, req.nombre(), req.descripcion(), req.nroOrden()));
+        return ResponseEntity.ok(catalogoService.modificarFactor(id, req.competenciaId(), req.nombre(), req.descripcion(), req.nroOrden()));
     }
 
     @DeleteMapping("/factores/{id}")
