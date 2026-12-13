@@ -23,7 +23,6 @@ interface Seleccion<T> {
   alCambiar: (ids: Id[]) => void;
   /** Texto accesible de cada círculo: "Seleccionar PEREZ, LUCAS" */
   etiquetaFila: (fila: T) => string;
-  /** Permite desmarcar la fila activa en modo 'unica' al volver a hacer clic. */
   deseleccionable?: boolean;
 }
 
@@ -44,7 +43,7 @@ const ALINEAR = { izquierda: 'text-left', derecha: 'text-right', centro: 'text-c
 
 /**
  * Grilla de resultados con el círculo de selección de la hoja de respuestas a la derecha,
- * como en los wireframes.
+ * como en los wireframes. El círculo es un radio/checkbox real: se usa con teclado.
  */
 export function Grilla<T>({ etiqueta, columnas, filas, clave, seleccion, vacio, altoMaximo, pie }: GrillaProps<T>) {
   const seleccionadas = new Set(seleccion?.seleccionadas ?? []);
@@ -52,11 +51,7 @@ export function Grilla<T>({ etiqueta, columnas, filas, clave, seleccion, vacio, 
   function alternar(id: Id) {
     if (!seleccion) return;
     if (seleccion.modo === 'unica') {
-      if (seleccion.deseleccionable && seleccionadas.has(id)) {
-        seleccion.alCambiar([]);
-      } else {
-        seleccion.alCambiar([id]);
-      }
+      seleccion.alCambiar(seleccionadas.has(id) && seleccion.deseleccionable ? [] : [id]);
     } else {
       seleccion.alCambiar(seleccionadas.has(id) ? [...seleccionadas].filter((x) => x !== id) : [...seleccionadas, id]);
     }
@@ -103,14 +98,10 @@ export function Grilla<T>({ etiqueta, columnas, filas, clave, seleccion, vacio, 
               return (
                 <tr
                   key={id}
-                  onClick={
-                    seleccion
-                      ? (e) => {
-                          if ((e.target as HTMLElement).closest('input, button, a, select, textarea')) return;
-                          alternar(id);
-                        }
-                      : undefined
-                  }
+                  onClick={seleccion ? (e) => {
+                    if ((e.target as HTMLElement).closest('input, button, a, select, textarea')) return;
+                    alternar(id);
+                  } : undefined}
                   className={`border-b border-linea last:border-b-0 ${
                     marcada ? 'bg-rosa-marcado' : i % 2 === 1 ? 'bg-rosa-suave' : 'bg-papel'
                   } ${seleccion ? 'cursor-pointer' : ''}`}
@@ -126,16 +117,11 @@ export function Grilla<T>({ etiqueta, columnas, filas, clave, seleccion, vacio, 
                   {seleccion && (
                     <td className="px-3 py-2.5 text-center align-middle">
                       <input
-                        type={seleccion.modo === 'unica' ? 'radio' : 'checkbox'}
+                        type={seleccion.modo === 'unica' && !seleccion.deseleccionable ? 'radio' : 'checkbox'}
                         name={seleccion.nombre}
                         className="burbuja"
                         checked={marcada}
-                        onChange={() => {
-                          if (seleccion.modo === 'multiple') alternar(id);
-                        }}
-                        onClick={(e) => {
-                          if (seleccion.modo === 'unica' && e.detail > 0) alternar(id);
-                        }}
+                        onChange={() => alternar(id)}
                         aria-label={seleccion.etiquetaFila(fila)}
                       />
                     </td>

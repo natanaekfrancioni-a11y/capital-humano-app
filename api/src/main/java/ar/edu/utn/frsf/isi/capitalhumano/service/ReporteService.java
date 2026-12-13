@@ -18,6 +18,7 @@ import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -155,10 +156,26 @@ public class ReporteService {
         if (TODAS.equals(evaluacionElegida)) {
             seleccionados = todos;
         } else {
-            seleccionados = agruparPorEvaluacion(todos).get(evaluacionElegida);
-            if (seleccionados == null) {
-                throw new BusinessException("La evaluación " + evaluacionElegida + " no existe para el puesto seleccionado");
+            Map<String, List<Cuestionario>> porEvaluacion = agruparPorEvaluacion(todos);
+            List<String> codigos = Arrays.stream(evaluacionElegida.split(","))
+                    .map(String::trim)
+                    .filter(s -> !s.isEmpty())
+                    .distinct()
+                    .toList();
+            if (codigos.isEmpty()) {
+                throw new BusinessException("Debe seleccionar al menos una evaluación.");
             }
+            seleccionados = new ArrayList<>();
+            for (String codigo : codigos) {
+                List<Cuestionario> grupo = porEvaluacion.get(codigo);
+                if (grupo == null) {
+                    throw new BusinessException("La evaluación " + codigo + " no existe para el puesto seleccionado");
+                }
+                seleccionados.addAll(grupo);
+            }
+            evaluacionElegida = codigos.size() == porEvaluacion.size()
+                    ? TODAS
+                    : String.join(",", codigos);
         }
 
         List<FilaOrdenMeritoDTO> cumplen = new ArrayList<>();

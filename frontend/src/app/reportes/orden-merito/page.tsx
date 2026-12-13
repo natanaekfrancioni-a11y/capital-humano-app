@@ -127,8 +127,9 @@ function OrdenMerito({ sesion }: { sesion: SesionConsultor }) {
           seleccion={{
             modo: 'unica',
             nombre: 'puesto',
+            deseleccionable: true,
             seleccionadas: seleccion === null ? [] : [seleccion],
-            alCambiar: (ids) => setSeleccion(Number(ids[0])),
+            alCambiar: (ids) => setSeleccion(ids.length === 0 ? null : Number(ids[0])),
             etiquetaFila: (p) => `Seleccionar el puesto ${p.nombre}`,
           }}
           vacio={puestos === null ? 'Cargue al menos un criterio y presione Buscar.' : 'No hay puestos que coincidan.'}
@@ -169,7 +170,9 @@ function SeleccionarEvaluacion({
   alAceptar: (evaluacion: string) => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const [elegida, setElegida] = useState('TODAS');
+  const todosLosCodigos = datos.evaluaciones.map((e) => e.codigo);
+  const [seleccionadas, setSeleccionadas] = useState<string[]>(todosLosCodigos);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const d = ref.current;
@@ -177,18 +180,21 @@ function SeleccionarEvaluacion({
     return () => d?.close();
   }, []);
 
-  const opciones = [
-    {
-      valor: 'TODAS',
-      titulo: 'Todas las evaluaciones',
-      detalle: `${datos.totalCandidatos} candidatos, ${datos.totalCompletos} cuestionarios completos`,
-    },
-    ...datos.evaluaciones.map((e) => ({
-      valor: e.codigo,
-      titulo: `Evaluación ${e.codigo}`,
-      detalle: `Generada el ${fecha(e.fechaGeneracion)}, ${e.candidatos} candidatos, ${e.completos} completos`,
-    })),
-  ];
+  const todasMarcadas = todosLosCodigos.length > 0 && seleccionadas.length === todosLosCodigos.length;
+
+  function alternarTodas() {
+    setError(null);
+    setSeleccionadas(todasMarcadas ? [] : todosLosCodigos);
+  }
+
+  function alternarEvaluacion(codigo: string) {
+    setError(null);
+    setSeleccionadas((prev) =>
+      prev.includes(codigo)
+        ? prev.filter((c) => c !== codigo)
+        : todosLosCodigos.filter((c) => c === codigo || prev.includes(c)),
+    );
+  }
 
   return (
     <dialog
@@ -203,8 +209,13 @@ function SeleccionarEvaluacion({
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          alAceptar(elegida);
+          if (seleccionadas.length === 0) {
+            setError('Debe seleccionar al menos una evaluación.');
+            return;
+          }
+          alAceptar(todasMarcadas ? 'TODAS' : seleccionadas.join(','));
         }}
+        noValidate
         className="px-6 pb-5 pt-5"
       >
         <h2 id="sel-evaluacion" className="regla-doble pb-2 text-subtitulo font-extrabold">
@@ -214,21 +225,41 @@ function SeleccionarEvaluacion({
         <p className="dato font-bold">
           {datos.puestoCodigo} {datos.puestoNombre}
         </p>
+        {error && (
+          <p role="alert" className="mt-3 border-l-4 border-error bg-[#fdf1f0] px-3 py-2 text-chica font-bold text-error">
+            {error}
+          </p>
+        )}
         <fieldset className="mt-4">
           <legend className="sr-only">Evaluaciones del puesto</legend>
           <div className="max-h-[50vh] divide-y divide-linea overflow-y-auto border-y border-linea">
-            {opciones.map((o) => (
-              <label key={o.valor} className="flex cursor-pointer items-start gap-3 px-1 py-3 hover:bg-rosa-suave">
+            <label className="flex cursor-pointer items-start gap-3 px-1 py-3 hover:bg-rosa-suave">
+              <input
+                type="checkbox"
+                className="burbuja mt-0.5"
+                checked={todasMarcadas}
+                onChange={alternarTodas}
+              />
+              <span>
+                <span className="block font-bold">Todas las evaluaciones</span>
+                <span className="cifras block text-chica text-grafito-claro">
+                  {datos.totalCandidatos} candidatos, {datos.totalCompletos} cuestionarios completos
+                </span>
+              </span>
+            </label>
+            {datos.evaluaciones.map((e) => (
+              <label key={e.codigo} className="flex cursor-pointer items-start gap-3 px-1 py-3 hover:bg-rosa-suave">
                 <input
-                  type="radio"
-                  name="evaluacion"
+                  type="checkbox"
                   className="burbuja mt-0.5"
-                  checked={elegida === o.valor}
-                  onChange={() => setElegida(o.valor)}
+                  checked={seleccionadas.includes(e.codigo)}
+                  onChange={() => alternarEvaluacion(e.codigo)}
                 />
                 <span>
-                  <span className="block font-bold">{o.titulo}</span>
-                  <span className="cifras block text-chica text-grafito-claro">{o.detalle}</span>
+                  <span className="block font-bold">Evaluación {e.codigo}</span>
+                  <span className="cifras block text-chica text-grafito-claro">
+                    Generada el {fecha(e.fechaGeneracion)}, {e.candidatos} candidatos, {e.completos} completos
+                  </span>
                 </span>
               </label>
             ))}
@@ -283,7 +314,7 @@ function Reporte({ reporte, alCerrar, alVolver }: { reporte: ReporteOrdenMerito;
         <BloqueDatos
           titulo="Evaluación"
           filas={[
-            ['Evaluación', reporte.evaluacion === 'TODAS' ? 'Todas' : reporte.evaluacion],
+            ['Evaluación', reporte.evaluacion === 'TODAS' ? 'Todas' : reporte.evaluacion.split(',').map((s) => s.trim()).join(', ')],
             ['Fecha de emisión', <span key="f" className="cifras">{fechaHora(reporte.fechaEmision)}</span>],
             ['Emitido por', reporte.emitidoPor],
           ]}
