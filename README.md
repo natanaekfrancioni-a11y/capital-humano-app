@@ -20,9 +20,9 @@ Trabajo Práctico Integrador de **Diseño de Sistemas de Información** y **Desa
 ## Requisitos Previos
 
 * **Java** 21 (el `pom.xml` fija `java.version` 21)
-* **Maven** 3.8+ (o el que trae IntelliJ)
+* **Maven** 3.8+ (o el que trae IntelliJ). El proyecto no incluye `mvnw`, así que hace falta tener `mvn` instalado.
 * **Node.js** 20.9 o superior y **npm** (lo exige Next.js 16)
-* **PostgreSQL** 16
+* **PostgreSQL** 16 o superior, con el usuario `postgres` (el que crea el instalador oficial)
 
 ## Ejecución Local
 
@@ -31,10 +31,12 @@ Trabajo Práctico Integrador de **Diseño de Sistemas de Información** y **Desa
 Creá la base y ejecutá los scripts en orden (desde la raíz del repositorio; adaptá usuario y host si corresponde):
 
 ```bash
-psql -U postgres -c "CREATE DATABASE capital_humano;"
-psql -U postgres -d capital_humano -f bd/schema.sql
-psql -U postgres -d capital_humano -f bd/seed.sql
+psql -h localhost -U postgres -c "CREATE DATABASE capital_humano;"
+psql -h localhost -U postgres -d capital_humano -f bd/schema.sql
+psql -h localhost -U postgres -d capital_humano -f bd/seed.sql
 ```
+
+Cada comando pide la contraseña del usuario `postgres`. Si `psql` no se encuentra, usá la ruta completa de la instalación (por ejemplo `/Library/PostgreSQL/16/bin/psql` en macOS o `"C:\Program Files\PostgreSQL\16\bin\psql.exe"` en Windows), o creá la base desde pgAdmin y ejecutá los dos archivos con su Query Tool.
 
 `schema.sql` borra y vuelve a crear todas las tablas, así que sirve también para reiniciar los datos de prueba.
 
@@ -62,6 +64,22 @@ npm run dev
 ```
 
 La aplicación queda en `http://localhost:3000`. Si la API corre en otra dirección, creá `frontend/.env.local` con `NEXT_PUBLIC_API_URL=http://host:puerto`.
+
+El backend tiene que estar levantado antes de usar la aplicación. El frontend solo acepta pedidos desde `http://localhost:3000` (CORS), así que no lo cambies de puerto.
+
+### Problemas comunes
+
+| Mensaje o síntoma | Causa y solución |
+|---|---|
+| `FATAL: role "postgres" does not exist` | El backend se conectó a otro PostgreSQL (por ejemplo uno instalado con Homebrew, que crea el usuario con tu nombre de usuario y no `postgres`). Usá el PostgreSQL del instalador oficial o cambiá `spring.datasource.username` por tu usuario. |
+| `Connection refused` en el puerto 5432 | PostgreSQL no está corriendo. Arrancalo desde los servicios del sistema (Windows), con `sudo launchctl kickstart system/postgresql-16` (macOS, instalador oficial; cambiá el número por tu versión) o con `brew services start postgresql@16` (Homebrew). |
+| Hay dos PostgreSQL instalados y anda uno u otro según el día | Los dos usan el puerto 5432 y gana el que arranca primero. Dejá prendido solo el que tiene la base `capital_humano`; por ejemplo, `brew services stop postgresql@16` apaga el de Homebrew y evita que arranque solo. |
+| `FATAL: database "capital_humano" does not exist` | Falta el paso 1 (crear la base y correr los scripts). |
+| `password authentication failed for user "postgres"` | La contraseña de `application.properties` no es la de tu PostgreSQL. |
+| `Schema-validation: missing table ...` al arrancar el backend | La base es de una versión anterior: volvé a correr `schema.sql` y `seed.sql` (borran y recrean los datos de prueba). |
+| `Port 8080 was already in use` | Ya hay un backend corriendo: cerralo (Ctrl+C en su terminal) antes de volver a arrancarlo. |
+| La pantalla dice que no se pudo conectar con el backend | El backend no está levantado o no terminó de arrancar: esperá a que diga `Started CapitalHumanoApplication`. |
+| **Generar con IA** muestra "Falta configurar la clave de la API de Gemini" | Es opcional: agregá `gemini.api.key` (ver [Generar preguntas con IA](#generar-preguntas-con-ia-cu033)). El resto del sistema funciona sin ella. |
 
 ## Datos de prueba (seed)
 
