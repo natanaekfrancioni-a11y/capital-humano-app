@@ -115,8 +115,9 @@ function Factores({ usuario }: { usuario: string }) {
           seleccion={{
             modo: 'unica',
             nombre: 'factor',
+            deseleccionable: true,
             seleccionadas: b.seleccion === null ? [] : [b.seleccion],
-            alCambiar: (ids) => b.setSeleccion(Number(ids[0])),
+            alCambiar: (ids) => b.setSeleccion(ids.length === 0 ? null : Number(ids[0])),
             etiquetaFila: (f) => `Seleccionar el factor ${f.nombre}`,
           }}
           vacio={b.resultados === null ? 'Presione Buscar para ver los factores.' : 'No hay factores que coincidan.'}
@@ -181,12 +182,13 @@ function FormularioFactor({
         if (!vigente) return;
         const otros = lista.filter((f) => f.id !== factor?.id).sort((a, b) => a.nroOrden - b.nroOrden);
         setHermanos(otros);
-        if (esAlta) {
-          const usados = new Set(otros.map((f) => f.nroOrden));
+        const usados = new Set(otros.map((f) => f.nroOrden));
+        setNroOrden((actual) => {
+          if (!esAlta && actual !== '' && !usados.has(Number(actual))) return actual;
           let libre = 1;
           while (usados.has(libre)) libre += 1;
-          setNroOrden(String(libre));
-        }
+          return String(libre);
+        });
       })
       .catch((e) => avisos.error(e, 'No se pudieron cargar los factores de la competencia'));
     return () => {
@@ -196,9 +198,10 @@ function FormularioFactor({
 
   const ordenesLibres = useMemo(() => {
     const usados = new Set(hermanos.map((f) => f.nroOrden));
-    const tope = Math.max(hermanos.length + 1, factor?.nroOrden ?? 0, ...hermanos.map((f) => f.nroOrden + 1));
+    const mismaCompetencia = factor && Number(competenciaId) === factor.competencia.id;
+    const tope = Math.max(hermanos.length + 1, mismaCompetencia ? factor.nroOrden : 0, ...hermanos.map((f) => f.nroOrden + 1));
     return Array.from({ length: tope }, (_, i) => i + 1).filter((n) => !usados.has(n));
-  }, [hermanos, factor?.nroOrden]);
+  }, [hermanos, factor, competenciaId]);
 
   async function aceptar(e: FormEvent) {
     e.preventDefault();
@@ -243,7 +246,12 @@ function FormularioFactor({
           alTerminar(true);
         }
       } else {
-        await api.modificarFactor(factor.id, { nombre: nombre.trim(), descripcion: descripcion.trim(), nroOrden: Number(nroOrden) });
+        await api.modificarFactor(factor.id, {
+          competenciaId: Number(competenciaId),
+          nombre: nombre.trim(),
+          descripcion: descripcion.trim(),
+          nroOrden: Number(nroOrden),
+        });
         await avisos.informar('Factor modificado', 'La operación ha culminado con éxito.');
         alTerminar(true);
       }
@@ -259,7 +267,7 @@ function FormularioFactor({
     <Hoja
       titulo={esAlta ? 'Alta de factor' : 'Modificar factor'}
       cu={esAlta ? 'CU017' : 'CU018'}
-      bajada={esAlta ? 'Los campos con * son obligatorios.' : 'El código y la competencia no se pueden modificar.'}
+      bajada={esAlta ? 'Los campos con * son obligatorios.' : 'El código no se puede modificar.'}
     >
       <form onSubmit={aceptar} noValidate>
         <AvisoErrores titulo={errores?.titulo ?? null} items={errores?.items} refAviso={avisoRef} />
@@ -304,7 +312,6 @@ function FormularioFactor({
               }}
               opciones={competencias.map((c) => ({ valor: String(c.id), texto: c.nombre }))}
               error={porCampo['Competencia']}
-              disabled={!esAlta}
             />
             <CampoSeleccion
               etiqueta="Nro de orden"

@@ -96,7 +96,7 @@ function ExportarResultados() {
     }
   }
 
-  // Pasos 4 y 5: candidatos evaluados (cuestionario completo) en la función elegida (o limpia si se desmarca).
+  // Pasos 4 y 5: candidatos evaluados (cuestionario completo) en la función elegida.
   async function elegirFuncion(id: number | null) {
     setPuestoId(id);
     setCandidatos(null);
@@ -171,7 +171,7 @@ function ExportarResultados() {
             valor={filtros.nombre}
             alCambiar={cambiar('nombre')}
             opciones={nombresPuestos}
-            opcionVacia="(Vacío)"
+            opcionVacia="Seleccionar…"
             maxLength={50}
           />
           <CampoCombo
@@ -179,7 +179,7 @@ function ExportarResultados() {
             valor={filtros.empresa}
             alCambiar={cambiar('empresa')}
             opciones={empresas}
-            opcionVacia="(Vacío)"
+            opcionVacia="Seleccionar…"
             maxLength={50}
           />
           <CampoTexto

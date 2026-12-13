@@ -107,7 +107,7 @@ export const api = {
     pedir<Factor[]>('GET', '/api/catalogo/factores', { consulta: { competenciaId, nombre } }),
   crearFactor: (datos: { competenciaId: number; codigo: string; nombre: string; descripcion: string; nroOrden: number }) =>
     pedir<Factor>('POST', '/api/catalogo/factores', { cuerpo: datos }),
-  modificarFactor: (id: number, datos: { nombre: string; descripcion: string; nroOrden: number }) =>
+  modificarFactor: (id: number, datos: { competenciaId: number; nombre: string; descripcion: string; nroOrden: number }) =>
     pedir<Factor>('PUT', `/api/catalogo/factores/${id}`, { cuerpo: datos }),
   bajaFactor: (id: number, usuario: string) =>
     pedir<void>('DELETE', `/api/catalogo/factores/${id}`, { consulta: { usuario } }),

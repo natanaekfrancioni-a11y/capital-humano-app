@@ -146,14 +146,12 @@ function Preguntas({ usuario }: { usuario: string }) {
           valor={filtros.competenciaId}
           alCambiar={(v) => setFiltros((f) => ({ ...f, competenciaId: v, factorId: '' }))}
           opciones={competencias.map((c) => ({ valor: String(c.id), texto: c.nombre }))}
-          textoVacio="Todas"
         />
         <CampoSeleccion
           etiqueta="Factor"
           valor={filtros.factorId}
           alCambiar={(v) => setFiltros((f) => ({ ...f, factorId: v }))}
           opciones={factoresFiltro.map((f) => ({ valor: String(f.id), texto: f.nombre }))}
-          textoVacio="Todos"
         />
         <CampoTexto
           etiqueta="Nombre de pregunta"
@@ -188,8 +186,9 @@ function Preguntas({ usuario }: { usuario: string }) {
           seleccion={{
             modo: 'unica',
             nombre: 'pregunta',
+            deseleccionable: true,
             seleccionadas: seleccion === null ? [] : [seleccion],
-            alCambiar: (ids) => setSeleccion(Number(ids[0])),
+            alCambiar: (ids) => setSeleccion(ids.length === 0 ? null : Number(ids[0])),
             etiquetaFila: (p) => `Seleccionar la pregunta ${p.nombre}`,
           }}
           vacio={

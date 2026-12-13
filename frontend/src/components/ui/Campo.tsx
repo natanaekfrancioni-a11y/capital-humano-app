@@ -214,12 +214,14 @@ export function CampoSeleccion({
         aria-invalid={error ? true : undefined}
         aria-describedby={error || ayuda ? `${campoId}-msj` : undefined}
         aria-required={obligatorio || undefined}
-        className={`${CONTROL} h-10 pr-8`}
+        className={`${CONTROL} h-10 pr-8 ${valor === '' ? 'italic text-grafito-claro' : ''}`}
         {...props}
       >
-        <option value="">{textoVacio}</option>
+        <option value="" className="italic text-grafito-claro">
+          {textoVacio}
+        </option>
         {opciones.map((o) => (
-          <option key={o.valor} value={o.valor}>
+          <option key={o.valor} value={o.valor} className="not-italic text-grafito">
             {o.texto}
           </option>
         ))}
@@ -233,7 +235,6 @@ type ComboProps = Marco & {
   alCambiar: (valor: string) => void;
   /** Valores sugeridos. Se puede elegir uno o escribir parte de un nombre. */
   opciones: string[];
-  /** Si se define, agrega una primera opción en el desplegable que vacía el campo (`""`). */
   opcionVacia?: string;
   disabled?: boolean;
   maxLength?: number;
