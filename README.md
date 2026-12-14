@@ -1,6 +1,7 @@
 # Capit@l Humano — Sistema de Gestión de Evaluaciones de Perfiles
 
 Trabajo Práctico Integrador de **Diseño de Sistemas de Información** y **Desarrollo de Software** — **UTN FRSF (2026)**.
+URL repositorio GitHub: https://github.com/natanaekfrancioni-a11y/capital-humano-app
 
 ## Alcance y Funcionalidades Implementadas
 
