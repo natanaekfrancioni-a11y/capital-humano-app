@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import ar.edu.utn.frsf.isi.capitalhumano.dao.CuestionarioDao;
+import ar.edu.utn.frsf.isi.capitalhumano.dao.EvaluacionDao;
 import ar.edu.utn.frsf.isi.capitalhumano.dao.PuestoDao;
 import ar.edu.utn.frsf.isi.capitalhumano.dao.RespuestaCuestionarioDao;
 import ar.edu.utn.frsf.isi.capitalhumano.exception.BusinessException;
@@ -47,6 +48,9 @@ class ExportacionResultadosServiceTest {
     private CuestionarioDao cuestionarioDao;
 
     @Mock
+    private EvaluacionDao evaluacionDao;
+
+    @Mock
     private RespuestaCuestionarioDao respuestaDao;
 
     private ExportacionResultadosService service;
@@ -65,7 +69,7 @@ class ExportacionResultadosServiceTest {
     @BeforeEach
     void crearServicio() {
         // El cálculo de puntajes por competencia lo reutiliza de ReporteService (la clase real, con DAOs mockeados).
-        service = new ExportacionResultadosService(puestoDao, cuestionarioDao, new ReporteService(puestoDao, cuestionarioDao, respuestaDao));
+        service = new ExportacionResultadosService(puestoDao, cuestionarioDao, new ReporteService(puestoDao, cuestionarioDao, evaluacionDao, respuestaDao));
         // Orden "desordenado" a propósito: el archivo debe ir por código de competencia.
         Datos.exige(pm, le, "3");
         Datos.exige(pm, gp, "4");

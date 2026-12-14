@@ -1,0 +1,157 @@
+@startuml
+title CU026 - Completar Cuestionario (Diagrama de Secuencia - Diseño)
+autonumber
+actor "Candidato" as Actor
+participant "PantallaCuestionario" as Pantalla
+participant "GestorCuestionario" as Gestor
+participant "CuestionarioDAO" as Cuestionario
+participant "evaluacion:Evaluacion" as Evaluacion
+participant "preguntaEvaluacion:PreguntaEvaluacion" as PreguntaEvaluacion
+participant "ConfiguracionDAO" as Configuracion
+
+Actor -> Pantalla: iniciarCuestionario()
+activate Pantalla
+Pantalla -> Gestor: verificarEstadoYTiempo(idCandidato)
+activate Gestor
+
+Gestor -> Cuestionario: c := obtenerCuestionarioActivo(idCandidato)
+activate Cuestionario
+Cuestionario --> Gestor: cuestionario
+deactivate Cuestionario
+
+Gestor -> Configuracion: cfg := obtenerConfiguracion()
+activate Configuracion
+Configuracion --> Gestor: configuracion
+deactivate Configuracion
+
+alt superó tiempo máximo para completar (1.A)
+    Gestor -> Cuestionario: actualizarEstado(id, "Incompleto")
+    activate Cuestionario
+    Cuestionario --> Gestor: ok
+    deactivate Cuestionario
+    Gestor --> Pantalla: error("Tiempo superado. Cuestionario Incompleto")
+    Pantalla --> Actor: muestra aviso y finaliza
+
+else superó tiempo máximo para estado activo (1.B)
+    Gestor -> Cuestionario: actualizarEstado(id, "Sin Contestar")
+    activate Cuestionario
+    Cuestionario --> Gestor: ok
+    deactivate Cuestionario
+    Gestor --> Pantalla: error("Tiempo activo superado. Sin Contestar")
+    Pantalla --> Actor: muestra aviso y finaliza
+
+else superó la cantidad máxima de accesos
+    Gestor -> Cuestionario: actualizarEstado(id, "Incompleto")
+    activate Cuestionario
+    Cuestionario --> Gestor: ok
+    deactivate Cuestionario
+    Gestor --> Pantalla: error("Se superó la cantidad máxima de accesos permitidos. Cuestionario Incompleto")
+    Pantalla --> Actor: muestra aviso y finaliza
+
+else ya estaba en proceso (1.C)
+    Gestor -> Cuestionario: registrarIngreso(id, fechaHoraActual)
+    activate Cuestionario
+    Cuestionario --> Gestor: ok
+    deactivate Cuestionario
+    Gestor -> Cuestionario: recuperarCuestionarioGuardado(id)
+    activate Cuestionario
+    Cuestionario --> Gestor: cuestionarioEnProceso
+    deactivate Cuestionario
+    Gestor --> Pantalla: presentarBloquePendiente(cuestionarioEnProceso)
+    ' El flujo salta directamente a la presentación del wizard (paso 5)
+
+else estado activo y dentro de tiempo (Flujo Normal)
+    Gestor --> Pantalla: mostrarInstrucciones()
+    deactivate Gestor
+    Pantalla --> Actor: presenta pantalla "Cuestionario - Instrucciones" con botones
+
+    alt presiona "Cancelar" (2.A)
+        Actor -> Pantalla: presionaBoton("Cancelar")
+        Pantalla --> Actor: finaliza CU
+
+    else presiona "Aceptar"
+        Actor -> Pantalla: presionaBoton("Aceptar")
+        Pantalla -> Gestor: iniciarGeneracionCuestionario()
+        activate Gestor
+
+        Gestor -> Gestor ++: sortearPreguntas(cuestionario, cfg.preguntasPorBloque)
+        note right: evaluacion := cuestionario.getEvaluacion()
+        Gestor -> Evaluacion: modelo := getPreguntas()
+        activate Evaluacion
+        Evaluacion --> Gestor: preguntasDelModelo
+        deactivate Evaluacion
+        note right
+          Req: aleatoriamente 2 preguntas por factor
+          de cada competencia, tomadas del modelo
+          congelado de la evaluación (PreguntaEvaluacion).
+          Se mezclan y se agrupan en bloques
+          (preguntasPorBloque).
+        end note
+        deactivate Gestor
+
+        Gestor -> Cuestionario: guardarCuestionarioGenerado(cuestionario)
+        activate Cuestionario
+        Cuestionario --> Gestor: ok
+        deactivate Cuestionario
+
+        Gestor -> Cuestionario: actualizarEstado("En Proceso", fechaHoraActual)
+        activate Cuestionario
+        Cuestionario --> Gestor: ok
+        deactivate Cuestionario
+
+        Gestor -> Cuestionario: registrarIngreso(id, fechaHoraActual)
+        activate Cuestionario
+        Cuestionario --> Gestor: ok
+        deactivate Cuestionario
+
+        Gestor --> Pantalla: presentarBloque(cuestionario)
+        deactivate Gestor
+    end
+end
+
+loop formato wizard por bloques
+    Pantalla --> Actor: posiciona en bloque no respondido
+    Actor -> Pantalla: contesta preguntas y presiona "Siguiente/Finalizar"
+    Pantalla -> Gestor: procesarRespuestasBloque(respuestas)
+    activate Gestor
+
+    Gestor -> Gestor: validarTotalRespondido(respuestas)
+
+    alt faltan responder preguntas (6.A)
+        Gestor --> Pantalla: error("Faltan preguntas por responder")
+        Pantalla --> Actor: muestra mensaje de error y mantiene bloque actual
+
+    else todas respondidas
+        loop por cada respuesta del bloque
+            Gestor -> PreguntaEvaluacion: opcion := buscarOpcion(idItemOpcion)
+            activate PreguntaEvaluacion
+            PreguntaEvaluacion --> Gestor: opcion
+            deactivate PreguntaEvaluacion
+            note right: Si la opción no es de la pregunta,\nla respuesta se rechaza
+        end
+
+        Gestor -> Cuestionario: guardarBloqueContestado(respuestas)
+        activate Cuestionario
+        Cuestionario --> Gestor: ok
+        deactivate Cuestionario
+
+        alt existen más bloques (8.A)
+            Gestor --> Pantalla: presentarSiguienteBloque()
+
+        else último paso del wizard
+            Gestor -> Gestor: calcularPuntajesFactoresYCompetencias()
+            note right: Algoritmo: suma ponderaciones / 2 por factor. Suma factores / cantidad por competencia.
+
+            Gestor -> Cuestionario: guardarResultadosYActualizarEstado("Completo")
+            activate Cuestionario
+            Cuestionario --> Gestor: ok
+            deactivate Cuestionario
+
+            Gestor --> Pantalla: operacionExitosa()
+            deactivate Gestor
+            Pantalla --> Actor: presenta mensaje de éxito
+            deactivate Pantalla
+        end
+    end
+end
+@enduml

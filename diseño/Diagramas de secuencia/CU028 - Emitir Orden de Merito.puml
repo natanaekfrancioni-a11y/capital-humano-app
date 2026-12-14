@@ -1,0 +1,107 @@
+@startuml
+title CU028 - Emitir Orden de mérito (Diagrama de Secuencia - Diseño)
+autonumber
+actor "Consultor" as Actor
+participant "PantallaOrdenMerito" as Pantalla
+participant "GestorOrdenMerito" as Gestor
+participant "PuestoDAO" as Puesto
+participant "EvaluacionDAO" as Evaluacion
+participant "ServicioImpresion" as Impresora
+
+Actor -> Pantalla: seleccionaOpcion("Orden de Méritos")
+activate Pantalla
+Pantalla --> Actor: presenta pantalla en blanco para cargar criterios (Código, Nombre, Empresa)
+
+alt Presiona Cancelar (2.A)
+    Actor -> Pantalla: presionaBoton("Cancelar")
+    Pantalla --> Actor: finaliza CU
+
+else Presiona Buscar
+    Actor -> Pantalla: ingresaCriteriosYBuscar(codigo, nombre, empresa)
+    Pantalla -> Gestor: buscarPuestos(criterios)
+    activate Gestor
+
+    Gestor -> Puesto: obtenerPuestosPorCriterios(criterios)
+    activate Puesto
+    Puesto --> Gestor: listaPuestos
+    deactivate Puesto
+
+    Gestor --> Pantalla: listaPuestos
+    deactivate Gestor
+
+    loop hasta que elija puesto con evaluaciones o decida salir
+        Pantalla --> Actor: presenta lista de puestos coincidentes
+
+        Actor -> Pantalla: seleccionaPuesto("Emitir el orden de mérito")
+        Pantalla -> Gestor: listarEvaluaciones(idPuesto)
+        activate Gestor
+
+        Gestor -> Evaluacion: listaEvaluaciones := buscarPorPuesto(idPuesto)
+        activate Evaluacion
+        Evaluacion --> Gestor: listaEvaluaciones
+        deactivate Evaluacion
+
+        alt Puesto no posee evaluaciones (6.A)
+            Gestor --> Pantalla: errorSinEvaluaciones
+            Pantalla --> Actor: muestra mensaje "Puesto no posee evaluaciones"
+            ' El CU vuelve al paso 4 (presenta lista de puestos nuevamente dentro del loop)
+
+        else Puesto posee evaluaciones
+            Gestor --> Pantalla: listaEvaluaciones (código EVA-nnn, fecha, candidatos, completos)
+            deactivate Gestor
+            Pantalla --> Actor: solicita seleccionar evaluación/es o TODAS
+
+            Actor -> Pantalla: seleccionaEvaluaciones()
+            Pantalla -> Gestor: emitirOrdenDeMerito(idPuesto, evaluaciones, emitidoPor)
+            activate Gestor
+
+            Gestor -> Evaluacion: listaEvaluaciones := buscarPorPuesto(idPuesto)
+            activate Evaluacion
+            Evaluacion --> Gestor: listaEvaluaciones
+            deactivate Evaluacion
+            Gestor -> Gestor: elegidas := seleccionarEvaluaciones(listaEvaluaciones, evaluaciones)
+            note right
+              "TODAS" (o ninguna indicada): todas las del puesto.
+              Si no, los códigos pedidos (EVA-001,EVA-003).
+              Un código que no es del puesto es un error.
+            end note
+
+            loop por cada evaluación de elegidas
+                loop por cada cuestionario de evaluacion.getCuestionarios()
+                    opt cuestionario Completo
+                        Gestor -> Gestor: puntajes := puntajesPorCompetencia(cuestionario)
+                        Gestor -> Gestor: alcanzaMinimos(puesto, evaluacion, puntajes)
+                        note right
+                          Se controlan las competencias que evaluó
+                          la evaluación (su modelo congelado) contra
+                          la ponderación mínima del puesto.
+                        end note
+                    end
+                end
+            end
+
+            Gestor -> Gestor: procesarYOrdenarCandidatos(resultadosCandidatos)
+            note right
+              **Lógica de Orden de Mérito:**
+              - Cuestionarios completos que alcanzan ponderaciones mínimas (ordenados por puntaje).
+              - El resto se agrupa por estado (incluyendo los que no alcanzan ponderación).
+              - Datos (Completos): Doc, Nombre/Apellido, Puntaje, Fechas Inicio/Fin, Cant. Accesos.
+              - Datos (Incompletos): Fechas Inicio/Ultimo ingreso, Cant. Accesos (Puntaje oculto).
+            end note
+
+            Gestor --> Pantalla: listadoOrdenMerito
+            deactivate Gestor
+            Pantalla --> Actor: emite listado de candidatos evaluados
+
+            Actor -> Pantalla: selecciona imprimir
+            Pantalla -> Impresora: enviarListado()
+            activate Impresora
+            Impresora --> Pantalla: ok
+            deactivate Impresora
+
+            Pantalla --> Actor: finaliza CU
+            deactivate Pantalla
+        end
+    end
+end
+@enduml

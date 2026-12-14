@@ -1,10 +1,21 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useCallback } from 'react';
+import { createContext, useCallback, useContext } from 'react';
 
-/** "Salir" de un caso de uso: vuelve a la pantalla principal sin guardar cambios. */
+/** Marca que el caso de uso de la pantalla terminó. */
+export const TerminarCasoDeUsoContext = createContext<() => void>(() => {});
+
+export function useTerminarCasoDeUso() {
+  return useContext(TerminarCasoDeUsoContext);
+}
+
+/** Termina el caso de uso y vuelve a la pantalla principal. */
 export function useSalir() {
   const router = useRouter();
-  return useCallback(() => router.push('/inicio'), [router]);
+  const terminar = useTerminarCasoDeUso();
+  return useCallback(() => {
+    terminar();
+    router.push('/inicio');
+  }, [terminar, router]);
 }

@@ -1,0 +1,503 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+
+skinparam package {
+    BackgroundColor<<Transversal>> #FDF5E6
+    BackgroundColor<<Configuracion>> #E6F2FF
+    BackgroundColor<<Ejecucion>> #FDECEC
+    BackgroundColor<<DTO>> #FFFCE0
+    BackgroundColor<<Persistencia>> #F4ECF7
+}
+
+' =========================================================
+' 1. CAPA DTO Y MAPPERS
+' =========================================================
+package "Capa DTO y Mappers" <<DTO>> {
+    class CuestionarioDTO {
+        - id : Long
+        - estado : String
+        - fechaInicio : DateTime
+        - fechaFin : DateTime
+        - cantidadAccesos : Integer
+    }
+    
+    class PreguntaSugeridaDTO {
+        - nombrePregunta : String
+        - enunciado : String
+        - descripcion : String
+        - opcionesSugeridas : List<String>
+    }
+    
+    class OrdenMeritoDTO {
+        - tipoDocumento : String
+        - nroDocumento : String
+        - apellido : String
+        - nombre : String
+        - puntajeObtenido : Double
+        - fechaInicio : DateTime
+        - fechaFinOUltimoIngreso : DateTime
+        - cantidadAccesos : Integer
+        - cumplePonderacionMinima : Boolean
+        - estadoCuestionario : String
+    }
+    
+    class ItemComparativoDTO {
+        - competencia : String
+        - puntajeRequerido : Double
+        - puntajeObtenido : Double
+    }
+
+    class ResultadoComparativoDTO {
+        - nombrePuesto : String
+        - empresa : String
+        - nombreCandidato : String
+        - detalles : List<ItemComparativoDTO>
+    }
+    
+    class FiltroBusquedaDTO {
+        - idCompetencia : Long
+        - idFactor : Long
+        - codigoPuesto : String
+        - nombrePuesto : String
+        - empresa : String
+        - apellidoCandidato : String
+        - nroDocumento : String
+    }
+
+    class UsuarioDTO {
+        - nombreUsuario : String
+        - rol : String
+    }
+
+    class CuestionarioMapper {
+        + toDTO(c : Cuestionario) : CuestionarioDTO
+        + toEntity(dto : CuestionarioDTO) : Cuestionario
+    }
+    
+    class PuestoDTO {
+        - id : Long
+        - codigo : String
+        - nombre : String
+        - descripcion : String
+        - empresa : String
+        - competenciasRequeridas : List<CompetenciaRequeridaDTO>
+    }
+    
+    class CompetenciaRequeridaDTO {
+        - idCompetencia : Long
+        - nombreCompetencia : String
+        - ponderacionRequerida : Double
+    }
+    
+    class ItemOpcionDTO {
+        - ordenVisualizacion : Integer
+        - descripcion : String
+        - ponderacion : Double
+    }
+    
+    class CandidatoDTO {
+        - nroCandidato : Long
+        - apellido : String
+        - nombre : String
+        - tipoDocumento : String
+        - nroDocumento : String
+        - email : String
+        - claveIngreso : String
+    }
+    
+    class FactorDTO {
+        - id : Long
+        - codigo : String
+        - nombre : String
+        - descripcion : String
+        - competencia : String
+    }
+
+    class EvaluacionDTO {
+        - codigo : String
+        - fechaGeneracion : DateTime
+        - candidatos : Integer
+        - completos : Integer
+    }
+}
+
+' =========================================================
+' 2. SOPORTE TRANSVERSAL (Auth & Auditoría)
+' =========================================================
+package "Soporte Transversal" <<Transversal>> {
+    interface IAuditor <<interface>> {
+        + registrarEvento(evento: String, idUsuario: String): Void
+    }
+    class Auditor {
+        + registrarEvento(evento: String, idUsuario: String): Void
+    }
+    IAuditor <|.. Auditor
+
+    class GestorAutenticacion {
+        + loginConsultor(u: String, p: String): UsuarioDTO
+        + loginCandidato(tipoDoc: String, nroDoc: String, clave: String): Boolean
+    }
+
+    interface IServicioAutenticacion <<interface>> {
+        + validarUsuario(u: String, p: String): Boolean
+    }
+    class AutenticadorLDAP {
+        - ldap: LDAPServidorExterno
+        + validarUsuario(u: String, p: String): Boolean
+    }
+    class LDAPServidorExterno <<Externo>> {
+        + bind(usuario: String, clave: String): Boolean
+    }
+    
+    GestorAutenticacion --> IServicioAutenticacion : usa
+    IServicioAutenticacion <|.. AutenticadorLDAP : implementa
+    AutenticadorLDAP --> LDAPServidorExterno : adapta
+}
+
+' =========================================================
+' 3. CONFIGURACIÓN DE ESTRUCTURA (Dominio)
+' =========================================================
+package "Configuración de Estructura de Evaluación" <<Configuracion>> {
+    class GestorPuestos {
+        + definirPuesto(p: PuestoDTO): Void
+        + darDeBajaPuesto(idPuesto: Long): Void
+    }
+    class GestorCompetencias {
+        + listarCompetencias(): List<CompetenciaDTO>
+        + darDeBajaCompetencia(idComp: Long): Void
+    }
+    class GestorFactores {
+        + listarPorCompetencia(idComp: Long): List<FactorDTO>
+        + darDeBajaFactor(idFactor: Long): Void
+    }
+    class GestorPreguntas {
+        + buscarPreguntas(f: FiltroBusquedaDTO): List<PreguntaSugeridaDTO>
+        + darAltaPregunta(p: Pregunta, opc: List<ItemOpcionDTO>): Void
+        + darDeBajaPregunta(idPregunta: Long): Void
+    }
+
+    class Puesto {
+        - id : Long
+        - codigo : String
+        - nombre : String
+        - descripcion : String
+        - empresa : String
+        - activo : Boolean
+    }
+    class CompetenciaRequerida <<Clase de Asociación>> {
+        - ponderacionRequerida : Double
+    }
+    class Competencia {
+        - id : Long
+        - codigo : String
+        - nombre : String
+        - descripcion : String
+        - tipoCompetencia : String
+        - activo : Boolean
+    }
+    class Factor {
+        - id : Long
+        - codigo : String
+        - nombre : String
+        - descripcion : String
+        - nroOrden : Integer
+        - activo : Boolean
+    }
+    class Pregunta {
+        - id : Long
+        - nombre : String
+        - enunciado : String
+        - descripcion : String
+        - activo : Boolean
+    }
+    class OpcionRespuesta {
+        - id : Long
+        - nombre : String
+        - descripcion : String
+        - activo : Boolean
+    }
+    class ItemOpcion {
+        - id : Long
+        - ordenVisualizacion : Integer
+        - descripcion : String
+    }
+    class PreguntaItemOpcion <<Clase de Asociación>> {
+        - ponderacion : Double
+    }
+
+    ' Patrón Adapter IA
+    interface IServicioIA <<interface>> {
+        + generarPregunta(c: Competencia, f: Factor): PreguntaSugeridaDTO
+    }
+    class GeneradorPreguntasIA {
+        - proveedor: ProveedorIAExterno
+        + generarPregunta(c: Competencia, f: Factor): PreguntaSugeridaDTO
+    }
+    class ProveedorIAExterno <<Externo>> {
+        + generar(prompt: String): String
+    }
+
+    Puesto "1" - "*" Competencia : requiere >
+    (Puesto, Competencia) .. CompetenciaRequerida
+    Competencia "1" *-- "1..*" Factor : compuesta por >
+    Factor "1" *-- "1..*" Pregunta : contiene >
+    Pregunta "*" --> "1" OpcionRespuesta : utiliza >
+    OpcionRespuesta "1" *-- "2..*" ItemOpcion : contiene >
+    Pregunta "1" -- "*" ItemOpcion
+    (Pregunta, ItemOpcion) .. PreguntaItemOpcion
+
+    GestorPreguntas --> IServicioIA : usa
+    IServicioIA <|.. GeneradorPreguntasIA : adapta
+    GeneradorPreguntasIA --> ProveedorIAExterno
+    
+    GestorPreguntas --> IAuditor : audita
+    GestorFactores --> IAuditor : audita
+    GestorPuestos --> IAuditor : audita
+}
+
+' =========================================================
+' 4. EJECUCIÓN DE EVALUACIÓN (Dominio)
+' =========================================================
+package "Ejecución de Evaluación" <<Ejecucion>> {
+    class GestorEvaluacion {
+        + generarClaves(candidatos: List<Long>): List<CandidatoDTO>
+        + generarEvaluaciones(idPuesto: Long, candidatos: List<CandidatoDTO>): List<Cuestionario>
+        - siguienteNroEvaluacion(puesto: Puesto): Integer
+        - congelarModelo(evaluacion: Evaluacion, puesto: Puesto): Void
+        + actualizarCuestionariosVencidos(): Void
+    }
+    class GestorCompletarCuestionario {
+        + iniciarCuestionario(clave: String): CuestionarioDTO
+        - sortearPreguntas(cuestionario: Cuestionario, preguntasPorBloque: Integer): Void
+        + registrarBloqueRespuestas(idCuestionario: Long, respuestas: List<ItemOpcionDTO>): Void
+        + finalizarCuestionario(idCuestionario: Long): ResultadoComparativoDTO
+    }
+    class GestorReportes {
+        + listarEvaluaciones(idPuesto: Long): List<EvaluacionDTO>
+        + emitirOrdenDeMerito(idPuesto: Long, evaluaciones: List<String>, emitidoPor: String): List<OrdenMeritoDTO>
+        - seleccionarEvaluaciones(delPuesto: List<Evaluacion>, pedidas: List<String>): List<Evaluacion>
+        - alcanzaMinimos(puesto: Puesto, evaluacion: Evaluacion, puntajes: Map<Long, Double>): Boolean
+        + generarReporteComparativo(idCuestionario: Long): ResultadoComparativoDTO
+    }
+    class GestorImportacionExportacion {
+        + importarCandidatosCSV(pathArchivo: String): String
+        + exportarResultadosCSV(idPuesto: Long, pathDestino: String): Void
+        + exportarClavesExcel(idEvaluacion: Long, pathDestino: String): Void
+    }
+
+    class Candidato {
+        - id : Long
+        - nroCandidato : Long
+        - tipoDocumento : String
+        - nroDocumento : String
+        - nombre : String
+        - apellido : String
+        - fechaNacimiento : Date
+        - genero : String
+        - nacionalidad : String
+        - email : String
+        - escolaridad : String
+        - eliminado : Boolean
+    }
+    class Cuestionario {
+        - id : Long
+        - claveIngreso : String
+        - fechaCreacion : DateTime
+        - fechaInicio : DateTime
+        - fechaFin : DateTime
+        - cantidadAccesos : Integer
+        - estado : String
+        + getPuesto(): Puesto
+        + registrarIngreso(): Void
+        + validarTiempoParaCompletar(tiempoMaxMinutos: Integer): Boolean
+        + validarTiempoActivo(diasVigenciaActivo: Integer): Boolean
+        + validarCantidadAccesos(maxAccesos: Integer): Boolean
+    }
+    class ConfiguracionCuestionario {
+        - id : Long
+        - preguntasPorBloque : Integer
+        - maxAccesos : Integer
+        - tiempoMaxMinutos : Integer
+        - diasVigenciaActivo : Integer
+        - instrucciones : String
+    }
+    class Evaluacion {
+        - id : Long
+        - nroEvaluacion : Integer
+        - fechaCreacion : DateTime
+        + getCodigo(): String
+        + agregarPregunta(p: PreguntaEvaluacion): Void
+        + agregarCuestionario(c: Cuestionario): Void
+        + getCompetenciasEvaluadas(): List<Competencia>
+    }
+    class PreguntaEvaluacion {
+        - id : Long
+        - nombre : String
+        - enunciado : String
+        + {static} copiaDe(p: Pregunta): PreguntaEvaluacion
+        + agregarPonderacion(p: PonderacionEvaluacion): Void
+        + buscarOpcion(idItem: Long): PonderacionEvaluacion
+        + getCompetencia(): Competencia
+    }
+    class PonderacionEvaluacion <<Clase de Asociación>> {
+        - ponderacion : Double
+    }
+    class BloqueCuestionario {
+        - id : Long
+        - nroBloque : Integer
+        - completado : Boolean
+    }
+    class RespuestaCandidato {
+        - fechaHoraRespuesta : DateTime
+    }
+    class Resultado {
+        - id : Long
+        - fechaCalculo : DateTime
+        - puntajeTotal : Double
+    }
+    class ResultadoCompetencia {
+        - puntajeObtenido : Double
+        - puntajeRequerido : Double
+    }
+    class ResultadoFactor {
+        - puntajeObtenido : Double
+    }
+
+    Candidato "1" - "0..*" Cuestionario : realiza >
+    Evaluacion "0..*" --> "1" Puesto : es para >
+    Evaluacion "1" *-- "1..*" Cuestionario : genera >
+    Evaluacion "1" *-- "1..*" PreguntaEvaluacion : congela >
+    PreguntaEvaluacion "*" --> "1" Factor : pertenece a >
+    PreguntaEvaluacion "*" -- "2..*" ItemOpcion
+    (PreguntaEvaluacion, ItemOpcion) .. PonderacionEvaluacion
+    PreguntaEvaluacion ..> Pregunta : se copia de
+    Cuestionario "1" *-- "1..*" BloqueCuestionario : estructurado en >
+    BloqueCuestionario "1" *-- "1..*" RespuestaCandidato : contiene >
+    RespuestaCandidato "*" --> "1" PreguntaEvaluacion : responde >
+    RespuestaCandidato "*" --> "1" ItemOpcion : selecciona >
+    Cuestionario "1" -- "0..1" Resultado : genera >
+    Resultado "1" *-- "1..*" ResultadoCompetencia : detalla >
+    ResultadoCompetencia "1" *-- "1..*" ResultadoFactor : detalla >
+    ResultadoCompetencia "*" --> "1" Competencia : agrupa >
+    ResultadoFactor "*" --> "1" Factor : agrupa >
+}
+
+' =========================================================
+' 5. PERSISTENCIA
+' =========================================================
+package "Persistencia" <<Persistencia>> {
+    interface IAbm <<interface>> {
+        + crear(entidad: Object): Void
+        + modificar(entidad: Object): Void
+        + eliminar(id: Long): Void
+        + buscarPorId(id: Long): Object
+    }
+
+    interface IPreguntaDAO <<interface>> {
+        + buscarPorFactor(idFactor: Long): List<Pregunta>
+        + buscarActivasPorFactor(idFactor: Long): List<Pregunta>
+        + contarPorFactor(idFactor: Long): Integer
+    }
+    interface IOpcionRespuestaDAO <<interface>>
+    interface IPuestoDAO <<interface>> {
+        + buscarPorFiltros(codigo: String, nombre: String, empresa: String): List<Puesto>
+    }
+    interface IResultadoDAO <<interface>>
+    interface ICompetenciaDAO <<interface>>
+    interface ICandidatoDAO <<interface>> {
+        + buscarPorDocumento(tipoDoc: String, nroDoc: String): Candidato
+        + buscarPorNroCandidato(nroCandidato: Long): Candidato
+    }
+    interface ICuestionarioDAO <<interface>> {
+        + buscarPorClaveIngreso(clave: String): Cuestionario
+        + buscarVencidos(): List<Cuestionario>
+        + buscarPorPuesto(idPuesto: Long): List<Cuestionario>
+    }
+    interface IFactorDAO <<interface>> {
+        + buscarPorCompetencia(idComp: Long): List<Factor>
+        + buscarActivosPorCompetencia(idComp: Long): List<Factor>
+    }
+    interface IConfiguracionDAO <<interface>> {
+        + obtenerConfiguracion(): ConfiguracionCuestionario
+    }
+    interface IEvaluacionDAO <<interface>> {
+        + buscarPorPuesto(idPuesto: Long): List<Evaluacion>
+        + buscarUltimaDelPuesto(idPuesto: Long): Evaluacion
+    }
+
+    IAbm <|-- IPreguntaDAO
+    IAbm <|-- IOpcionRespuestaDAO
+    IAbm <|-- IPuestoDAO
+    IAbm <|-- IResultadoDAO
+    IAbm <|-- ICompetenciaDAO
+    IAbm <|-- ICandidatoDAO
+    IAbm <|-- ICuestionarioDAO
+    IAbm <|-- IFactorDAO
+    IAbm <|-- IConfiguracionDAO
+    IAbm <|-- IEvaluacionDAO
+
+    class PreguntaDAOMySQL
+    class PuestoDAOMySQL
+    class CompetenciaDAOMySQL
+    class FactorDAOMySQL
+    class CuestionarioDAOMySQL
+    class CandidatoDAOMySQL
+    class ConfiguracionDAOMySQL
+    class EvaluacionDAOMySQL
+
+    IPreguntaDAO <|.. PreguntaDAOMySQL
+    IPuestoDAO <|.. PuestoDAOMySQL
+    ICompetenciaDAO <|.. CompetenciaDAOMySQL
+    IFactorDAO <|.. FactorDAOMySQL
+    ICuestionarioDAO <|.. CuestionarioDAOMySQL
+    ICandidatoDAO <|.. CandidatoDAOMySQL
+    IConfiguracionDAO <|.. ConfiguracionDAOMySQL
+    IEvaluacionDAO <|.. EvaluacionDAOMySQL
+}
+
+' =========================================================
+' DEPENDENCIAS
+' =========================================================
+GestorPuestos ..> IPuestoDAO
+GestorCompetencias ..> ICompetenciaDAO
+GestorFactores ..> IFactorDAO
+GestorPreguntas ..> IPreguntaDAO
+GestorPreguntas ..> IOpcionRespuestaDAO
+
+GestorEvaluacion ..> ICuestionarioDAO
+GestorEvaluacion ..> ICandidatoDAO
+GestorCompletarCuestionario ..> ICuestionarioDAO
+GestorCompletarCuestionario ..> IConfiguracionDAO
+GestorEvaluacion ..> IConfiguracionDAO
+GestorEvaluacion ..> IEvaluacionDAO
+GestorEvaluacion ..> IFactorDAO
+GestorEvaluacion ..> IPreguntaDAO
+GestorEvaluacion ..> IPuestoDAO
+GestorReportes ..> IResultadoDAO
+GestorReportes ..> IEvaluacionDAO
+GestorReportes ..> IPuestoDAO
+GestorReportes ..> ICuestionarioDAO
+GestorImportacionExportacion ..> ICandidatoDAO
+GestorImportacionExportacion ..> ICuestionarioDAO
+GestorImportacionExportacion ..> IEvaluacionDAO
+GestorImportacionExportacion ..> IPuestoDAO
+
+GestorReportes ..> OrdenMeritoDTO
+GestorReportes ..> EvaluacionDTO
+GestorReportes ..> ResultadoComparativoDTO
+GestorCompletarCuestionario ..> CuestionarioDTO
+GestorEvaluacion ..> PuestoDTO
+GestorEvaluacion ..> CandidatoDTO
+GestorImportacionExportacion ..> CandidatoDTO
+
+GestorFactores ..> FactorDTO
+GestorCompetencias ..> CompetenciaDTO
+GestorPuestos ..> PuestoDTO
+IServicioIA ..> PreguntaSugeridaDTO
+GestorPreguntas ..> PreguntaSugeridaDTO
+GestorAutenticacion ..> UsuarioDTO
+CuestionarioMapper ..> CuestionarioDTO
+
+@enduml

@@ -92,7 +92,7 @@ function OrdenMerito({ sesion }: { sesion: SesionConsultor }) {
   }
 
   if (reporte) {
-    return <Reporte reporte={reporte} alCerrar={salir} alVolver={() => setReporte(null)} />;
+    return <Reporte reporte={reporte} alCerrar={cancelar} alVolver={() => setReporte(null)} />;
   }
 
   return (

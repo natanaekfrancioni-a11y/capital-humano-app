@@ -1,0 +1,165 @@
+@startuml
+title CU021 - Dar de alta Pregunta (Diagrama de Secuencia - Diseño)
+autonumber
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+
+actor "Consultor" as C
+boundary ":PantallaAltaPregunta" as P
+control ":GestorCompetencias" as GC
+control ":GestorFactores" as GF
+control ":GestorPreguntas" as GP
+participant "<<interface>>\n:ICompetenciaDAO" as CDAO
+participant "<<interface>>\n:IPreguntaDAO" as PDAO
+participant "<<interface>>\n:IFactorDAO" as FDAO
+participant "<<interface>>\n:IOpcionRespuestaDAO" as ODAO
+entity "factor:Factor" as F
+entity "opcion:\nOpcionRespuesta" as O
+entity "pregunta:Pregunta" as PR
+
+note over C, P
+  Extiende CU020 (paso 3.A): el Consultor presionó "Nuevo".
+end note
+
+== Paso 1: el sistema presenta la pantalla de alta ==
+activate P
+P -> GC : listarCompetencias()
+activate GC
+GC -> CDAO : buscarTodas()
+activate CDAO
+CDAO --> GC : List<Competencia>
+deactivate CDAO
+GC --> P : List<CompetenciaDTO>
+deactivate GC
+P -> GP : listarOpcionesRespuesta()
+activate GP
+GP -> ODAO : buscarTodas()
+activate ODAO
+ODAO --> GP : List<OpcionRespuesta>
+deactivate ODAO
+GP --> P : List<OpcionRespuestaDTO>
+deactivate GP
+P --> C : pantalla de alta [Generar con IA] [Aceptar] [Cancelar]
+deactivate P
+
+opt el Consultor presiona "Cancelar" (1.A.2)
+    C -> P : presionarCancelar()
+    activate P
+    P -> P : cerrar()
+    note right of P : Vuelve a CU020
+    deactivate P
+end
+
+== Paso 2: el Consultor carga los datos ==
+C -> P : seleccionarCompetencia(codigoCompetencia)
+activate P
+P -> GF : listarPorCompetencia(codigoCompetencia)
+activate GF
+GF -> FDAO : buscarPorCompetencia(codigoCompetencia)
+activate FDAO
+FDAO --> GF : List<Factor>
+deactivate FDAO
+GF --> P : List<FactorDTO>
+deactivate GF
+P --> C : combo de factores cargado
+deactivate P
+
+C -> P : seleccionarOpcionRespuesta(nombreOpcion)
+activate P
+P -> GP : listarItemsOpcion(nombreOpcion)
+activate GP
+GP -> ODAO : buscarPorNombre(nombreOpcion)
+activate ODAO
+ODAO --> GP : opcion
+deactivate ODAO
+GP --> P : List<ItemOpcionDTO>
+deactivate GP
+P --> C : grilla Orden | Descripción | Ponderación (editable)
+deactivate P
+
+opt el Consultor presiona "Generar con IA" (1.A.1)
+    ref over C, GP : CU033 - Generar pregunta con IA\n(completa nombre, enunciado, descripción y opción de respuesta)
+end
+
+C -> P : ingresarDatos(codigoFactor, nombre, enunciado,\ndescripcion, ponderaciones)
+C -> P : presionarAceptar()
+activate P
+P -> P : validarCompletitudYLongitud()
+
+alt faltan datos o algún campo excede su longitud (2.A / 2.B)
+    P --> C : mensaje con TODAS las omisiones / campos excedidos
+    note right of P : Vuelve al paso 2
+else datos completos
+    P -> P : dto = new PreguntaAltaDTO(codigoFactor, nombreOpcion,\nnombre, enunciado, descripcion, items)
+    P -> GP : darAltaPregunta(dto)
+    activate GP
+
+    GP -> GP : validarPonderaciones(dto.getItems())
+    note right of GP : suman 10 y ninguna es negativa
+    GP -> PDAO : existeNombreEnFactor(dto.getCodigoFactor(), dto.getNombre())
+    activate PDAO
+    PDAO --> GP : Boolean
+    deactivate PDAO
+    GP -> PDAO : existeEnunciadoEnFactor(dto.getCodigoFactor(), dto.getEnunciado())
+    activate PDAO
+    PDAO --> GP : Boolean
+    deactivate PDAO
+
+    alt no hay errores
+        GP -> FDAO : buscarPorCodigo(dto.getCodigoFactor())
+        activate FDAO
+        FDAO --> GP : factor
+        deactivate FDAO
+        GP -> ODAO : buscarPorNombre(dto.getNombreOpcionRespuesta())
+        activate ODAO
+        ODAO --> GP : opcion
+        deactivate ODAO
+
+        GP -> PR ** : <<create>> Pregunta(nombre, enunciado, descripcion)
+        GP -> PR : setOpcionRespuesta(opcion)
+        activate PR
+        deactivate PR
+
+        loop por cada ItemOpcionDTO de dto.getItems()
+            GP -> O : getItem(itemDTO.getId())
+            activate O
+            O --> GP : item
+            deactivate O
+            GP -> PR : agregarPonderacion(item, itemDTO.getPonderacion())
+            activate PR
+            PR -> PR : <<create>> PonderacionItem(item, ponderacion)\n(fila de la relación Pondera)
+            deactivate PR
+        end
+
+        GP -> F : agregarPregunta(pregunta)
+        activate F
+        deactivate F
+
+        GP -> PDAO : crear(pregunta)
+        activate PDAO
+        note right of PDAO : Una transacción: inserta Pregunta\n(FK codigo Factor, FK nombre OpcionRespuesta)\ny sus filas de Pondera
+        PDAO --> GP
+        deactivate PDAO
+    end
+
+    GP --> P : errores : List<String>
+    deactivate GP
+
+    alt errores está vacío
+        P --> C : "La Pregunta <nombre> se ha creado correctamente\n¿Desea cargar otra?" [SI] [NO]
+        alt el Consultor elige "SI" (5.A)
+            C -> P : presionarSi()
+            P -> P : limpiarCampos()
+            note right of P : Vuelve al paso 1
+        else el Consultor elige "NO"
+            C -> P : presionarNo()
+            P -> P : cerrar()
+            note right of P : El CU termina y vuelve a CU020
+        end
+    else hay errores (2.C / ponderaciones inválidas)
+        P --> C : mensaje aclarando qué validación no se superó
+        note right of P : Vuelve al paso 2
+    end
+end
+deactivate P
+@enduml

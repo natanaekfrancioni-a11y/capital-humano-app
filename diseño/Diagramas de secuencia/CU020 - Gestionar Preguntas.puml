@@ -1,0 +1,80 @@
+@startuml
+title CU020 - Gestionar Preguntas (Diagrama de Secuencia - Diseño) 
+autonumber
+actor "Consultor" as Actor
+participant "PantallaGestionarPreguntas" as Pantalla
+participant "GestorPreguntas" as Gestor
+participant "PreguntaDAO" as Pregunta
+
+Actor -> Pantalla: seleccionaOpcionPreguntas()
+activate Pantalla
+Pantalla --> Actor: presenta pantalla en blanco para cargar filtros
+deactivate Pantalla
+
+opt presiona nuevo
+Actor -> Pantalla: Nuevo()
+activate Pantalla
+Pantalla -> Actor: navegar a CU021 - Dar de alta Pregunta
+Actor ->> Pantalla: completa los pasos
+Pantalla -> Pantalla ++ : actualizaLaGrilla()
+
+deactivate Pantalla
+deactivate Pantalla
+end
+
+loop hasta que ingrese al menos un criterio de búsqueda
+Actor -> Pantalla: ingresaFiltros(competencia, factor, nombre) y presiona "Buscar"
+activate Pantalla
+Pantalla -> Pantalla: validarAlMenosUnCriterio(competencia, factor, nombre)
+opt no ingresó ningún criterio
+Pantalla --> Actor: mostrarMensaje("Se debe ingresar al menos un criterio de búsqueda:\ncompetencia, factor o nombre de pregunta")
+end
+deactivate Pantalla
+end
+
+activate Pantalla
+Pantalla -> Gestor: buscarPreguntas(competencia, factor, nombre)
+activate Gestor
+
+Gestor -> Pregunta: buscarPorCriterios(competencia, factor, nombre)
+note right: Req. Especial: El criterio de búsqueda es "contiene"
+activate Pregunta
+Pregunta --> Gestor: listaPreguntas
+deactivate Pregunta
+
+Gestor --> Pantalla: listaPreguntas
+deactivate Gestor
+
+Pantalla --> Actor: presenta lista de preguntas coincidentes
+deactivate Pantalla
+
+
+alt presiona modificar
+Actor -> Pantalla: Modificar()
+activate Pantalla
+Pantalla -> Actor: navegar a CU022 – Modificar Pregunta
+Actor ->> Pantalla: completa los pasos
+Pantalla -> Pantalla ++ : actualizaLaGrilla()
+
+deactivate Pantalla
+deactivate Pantalla
+
+else presiona eliminar
+Actor -> Pantalla: Eliminar()
+activate Pantalla
+Pantalla -> Actor: navegar a CU023 – Dar de Baja Pregunta
+Actor ->> Pantalla: completa los pasos
+Pantalla -> Pantalla ++ : actualizaLaGrilla()
+
+deactivate Pantalla
+deactivate Pantalla
+end
+
+
+Actor -> Pantalla: seleccionaUnaPreguntaDeLaLista()
+activate Pantalla
+Pantalla --> Actor
+deactivate Pantalla
+
+
+@enduml

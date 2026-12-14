@@ -1,0 +1,228 @@
+@startuml
+title CU025 - Evaluar a Candidatos (Diagrama de Secuencia - Diseño)
+autonumber
+actor "Consultor" as Actor
+participant "PantallaEvaluarCandidato" as Pantalla
+participant "GestorEvaluacion" as Gestor
+participant "CandidatoDAO" as Candidato
+participant "CuestionarioDAO" as Cuestionario
+participant "PuestoDAO" as Funcion
+participant "EvaluacionDAO" as EvaluacionDAO
+participant "FactorDAO" as FactorDAO
+participant "PreguntaDAO" as PreguntaDAO
+participant "GeneradorExcel" as Excel
+
+Actor -> Pantalla: seleccionaEvaluarCandidatos()
+activate Pantalla
+Pantalla --> Actor: presenta pantalla de Búsqueda con filtros
+deactivate Pantalla
+
+loop hasta que presione "Siguiente" o "Cancelar"
+
+    opt completa filtros de búsqueda
+        Actor -> Pantalla: completaFiltros(apellido, nombre, nro)
+        activate Pantalla
+        Pantalla -> Gestor: buscarCandidatos(filtros)
+        activate Gestor
+        Gestor -> Candidato: obtenerPorFiltros(filtros)
+        activate Candidato
+        Candidato --> Gestor: listaResultados
+        deactivate Candidato
+        Gestor --> Pantalla: listaResultados
+        deactivate Gestor
+        Pantalla --> Actor: completa grilla con resultados
+        deactivate Pantalla
+    end
+
+    opt presiona "Agregar"
+        Actor -> Pantalla: selecciona candidatos y presiona "Agregar"
+        activate Pantalla
+        Pantalla --> Actor: agrega candidatos a grilla "Candidatos a evaluar"
+        deactivate Pantalla
+    end
+
+    opt presiona "Quitar"
+        Actor -> Pantalla: selecciona candidatos y presiona "Quitar"
+        activate Pantalla
+        Pantalla --> Actor: quita candidatos de la grilla "candidatos a evaluar"
+        deactivate Pantalla
+    end
+
+end
+
+Actor -> Pantalla: presionaBoton("Siguiente")
+activate Pantalla
+Pantalla -> Gestor: lista:=validarCuestionariosActivos()
+activate Gestor
+loop por cada candidato en grilla
+    Gestor -> Cuestionario: c:=CuestionarioActivoOEnProceso(idCandidato)
+    activate Cuestionario
+    alt c=null
+    Cuestionario --> Gestor: sinCuestionariosPrevios
+    deactivate Cuestionario
+    else c != null
+    Cuestionario --> Gestor: conCuestionariosPrevios
+    Gestor -> Gestor ++: agregarALista(candidatoDTO, lista)
+    deactivate Cuestionario
+    deactivate Gestor
+end
+end
+Gestor --> Pantalla
+deactivate Gestor
+
+opt !isEmpty(lista)
+  Pantalla -> Actor: mostrarMensaje(lista) y solicitar reingreso de candidatos
+  Actor -> Pantalla: reingresa los candidatos y presiona "Siguiente"
+end
+
+Pantalla --> Actor: presenta pantalla de Evaluación de Candidatos
+deactivate Pantalla
+
+Actor -> Pantalla: seleccionaPuestoAEvaluar()
+activate Pantalla
+Pantalla -> Gestor: obtenerCompetencias(idPuesto)
+activate Gestor
+Gestor -> Funcion: listaCompetencias := getCompetenciasAsociadasYPonderacion()
+activate Funcion
+Funcion --> Gestor
+deactivate Funcion
+
+loop por cada competencia de listaCompetencias
+  opt !cumplecondiciones(competencia.list<FactorDTO>)
+    Gestor -> Gestor ++: agregarAListaInevaluable(listaInevaluable, competencia)
+    deactivate Gestor
+  end
+end
+
+alt !isEmpty(listaInevaluable)
+  Gestor --> Pantalla: listaInevaluable
+  deactivate Gestor
+  Pantalla --> Actor: mostrarMensaje(listaInevaluable)
+  deactivate Pantalla
+  Actor -> Pantalla: presiona "Siguiente"
+  activate Pantalla
+  Pantalla --> Actor: pantalla menuPrincipal()
+  deactivate Pantalla
+
+else isEmpty(listaInevaluable)
+activate Gestor
+Gestor --> Pantalla: listaCompetencias
+activate Pantalla
+deactivate Gestor
+Pantalla --> Actor: muestra listaCompetencias a modo informativo
+deactivate Pantalla
+
+Actor -> Pantalla: presionaBoton("Siguiente")
+activate Pantalla
+
+opt no selecciona puesto a evaluar
+  Pantalla -> Actor: mostrarMensaje("Se debe seleccionar al menos un Puesto")
+  deactivate Pantalla
+  Actor -> Pantalla: seleccionaPuestoAEvaluar()
+  activate Pantalla
+end
+
+Pantalla -> Gestor: listaCandidatosConClave := generarClaves(candidatos)
+activate Gestor
+loop por cada candidato
+    Gestor -> Gestor: generarClave(8, alfaNumerico)
+    note right: Req. Especial: Aleatoria, 8 caracteres (letras y dígitos)
+end
+Gestor --> Pantalla: listaCandidatosConClave
+deactivate Gestor
+
+Pantalla --> Actor: presenta lista de Candidatos a evaluar\n(Apellido, Nombre, Tipo documento, Nro documento, Clave de ingreso)
+deactivate Pantalla
+
+alt Cancelar
+  Actor -> Pantalla: presionaBoton("Cancelar")
+  activate Pantalla
+  Pantalla -> Actor: pantalla menuPrincipal()
+  deactivate Pantalla
+
+else Finalizar
+Actor -> Pantalla: presionaBoton("Finalizar")
+activate Pantalla
+Pantalla -> Gestor: generarEvaluaciones(idFuncion, listaCandidatosConClave)
+activate Gestor
+
+Gestor -> Funcion: puesto := buscarPorId(idFuncion)
+activate Funcion
+Funcion --> Gestor: puesto
+deactivate Funcion
+
+Gestor -> Gestor ++: nro := siguienteNroEvaluacion(puesto)
+Gestor -> EvaluacionDAO: ultima := buscarUltimaDelPuesto(idFuncion)
+activate EvaluacionDAO
+EvaluacionDAO --> Gestor: ultima
+deactivate EvaluacionDAO
+note right
+  nro = ultima.nroEvaluacion + 1
+  (1 si el puesto no tiene evaluaciones)
+end note
+deactivate Gestor
+create participant "evaluacion:Evaluacion" as Evaluacion
+Gestor -> Evaluacion: <<create>> Evaluacion(puesto, nro, fechaHoraActual)
+
+Gestor -> Gestor ++: congelarModelo(evaluacion, puesto)
+loop por cada competencia del puesto
+    Gestor -> FactorDAO: factores := buscarActivosPorCompetencia(idCompetencia)
+    activate FactorDAO
+    FactorDAO --> Gestor: factores
+    deactivate FactorDAO
+    loop por cada factor
+        Gestor -> PreguntaDAO: preguntas := buscarActivasPorFactor(idFactor)
+        activate PreguntaDAO
+        PreguntaDAO --> Gestor: preguntas
+        deactivate PreguntaDAO
+        opt preguntas.size() >= 2
+            loop por cada pregunta
+                Gestor -> Evaluacion: agregarPregunta(PreguntaEvaluacion.copiaDe(pregunta))
+                note right
+                  Copia el factor, el nombre, el texto
+                  y la ponderación de cada opción.
+                  Todos los cuestionarios de la evaluación
+                  usan esta copia (mismo modelo), aunque
+                  después cambie el catálogo.
+                end note
+            end
+        end
+    end
+end
+deactivate Gestor
+
+loop por cada candidato de listaCandidatosConClave
+    Gestor -> Evaluacion: agregarCuestionario(new Cuestionario(candidato, clave, "Activo", fechaHoraActual))
+end
+Gestor -> EvaluacionDAO: crear(evaluacion)
+activate EvaluacionDAO
+note right: Guarda la evaluación con su modelo\ny sus cuestionarios en estado activo
+EvaluacionDAO --> Gestor: ok
+deactivate EvaluacionDAO
+Gestor --> Pantalla: cuestionarios de la evaluación
+deactivate Gestor
+Pantalla --> Actor: solicita confirmacion exportar lista a Excel
+deactivate Pantalla
+
+Actor -> Pantalla: seleccionaExportarExcel()
+activate Pantalla
+Pantalla --> Actor: presenta seleccion de carpeta en SO
+deactivate Pantalla
+
+Actor -> Pantalla: seleccionaCarpeta() y presiona "Guardar"
+activate Pantalla
+Pantalla -> Gestor: exportarExcel(rutaDestino, nombreFuncion)
+activate Gestor
+Gestor -> Excel: crearArchivo(rutaDestino, "aaaa-mm-dd-hh-mm-NombreFunción.xls", datosCandidatos)
+activate Excel
+Excel --> Gestor: ok
+deactivate Excel
+Gestor --> Pantalla: ok
+deactivate Gestor
+Pantalla --> Actor: finaliza y retorna a pantalla principal
+deactivate Pantalla
+
+end
+end
+
+@enduml

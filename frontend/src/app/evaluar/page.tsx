@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { GuardarArchivo } from '@/components/evaluar/GuardarArchivo';
 import { PantallaConsultor } from '@/components/shell/PantallaConsultor';
+import { useSalir, useTerminarCasoDeUso } from '@/components/shell/useSalir';
 import { Boton } from '@/components/ui/Boton';
 import { CampoSeleccion, CampoTexto } from '@/components/ui/Campo';
 import { useAvisos } from '@/components/ui/Dialogo';
@@ -51,6 +52,8 @@ function EvaluarCandidatos() {
   const hayFiltro = Object.values(filtros).some((v) => v.trim() !== '');
   const puesto = puestos?.find((p) => p.id === Number(puestoId)) ?? null;
   const irAlInicio = () => router.push('/inicio');
+  const terminarEvaluacion = useSalir();
+  const marcarEvaluacionTerminada = useTerminarCasoDeUso();
 
   async function buscar(e: FormEvent) {
     e.preventDefault();
@@ -134,7 +137,7 @@ function EvaluarCandidatos() {
           mensaje: 'Las siguientes competencias no poseen factores que cumplan las condiciones para ser evaluadas:',
           detalles: noEvaluables.map((c) => c.nombre),
         });
-        irAlInicio();
+        terminarEvaluacion();
       }
     } catch (err) {
       await avisos.error(err, 'No se pudieron cargar las competencias del puesto');
@@ -164,7 +167,7 @@ function EvaluarCandidatos() {
       aceptar: 'Sí, cancelar',
       rechazar: 'No',
     });
-    if (ok) irAlInicio();
+    if (ok) terminarEvaluacion();
   }
 
   // 12 / 13 / 14: se guarda la evaluación y se ofrece exportar las claves.
@@ -183,6 +186,7 @@ function EvaluarCandidatos() {
       return;
     }
     setFinalizando(false);
+    marcarEvaluacionTerminada();
     await preguntarExportacion();
   }
 
@@ -311,7 +315,7 @@ function EvaluarCandidatos() {
           </div>
 
           <BarraAcciones
-            izquierda={<Boton onClick={irAlInicio}>Cancelar</Boton>}
+            izquierda={<Boton onClick={terminarEvaluacion}>Cancelar</Boton>}
             derecha={
               <Boton variante="principal" onClick={siguienteACandidatos} ocupado={validando} textoOcupado="Validando…">
                 Siguiente
@@ -378,7 +382,7 @@ function EvaluarCandidatos() {
           <BarraAcciones
             izquierda={
               <>
-                <Boton onClick={irAlInicio}>Cancelar</Boton>
+                <Boton onClick={terminarEvaluacion}>Cancelar</Boton>
                 <Boton onClick={() => setPaso(0)}>Volver a candidatos</Boton>
               </>
             }

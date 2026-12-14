@@ -87,7 +87,7 @@ El backend tiene que estar levantado antes de usar la aplicación. El frontend s
 |---|---|
 | Ingresar como consultor | Usuario `CONSULTOR1` (o `NFRANCIONI`), cualquier contraseña: la validación contra el LDAP está simulada |
 | Realizar un cuestionario | DNI `35111222`, clave `A8K3M9P2` (cuestionario activo de PEREZ para PROJECT MANAGER TIC) |
-| Orden de mérito y reporte comparativo | Puesto `PUE-PM-01`: SOSA cumple los mínimos (4,75), GUTIERREZ no alcanza el de LEALTAD (3,25), PEREZ está activo |
+| Orden de mérito y reporte comparativo | Puesto `PUE-PM-01`, evaluación `EVA-001`: SOSA cumple los mínimos (4,75), GUTIERREZ no alcanza el de LEALTAD (3,25), PEREZ está activo |
 | Importar candidatos | `bd/candidatos-prueba.csv` (3 nuevos, 2 actualizados, 1 eliminado) y `bd/candidatos-con-error.csv` (error en la fila 2) |
 
 Las preguntas son las del enunciado más algunas de Arquitectura de Software: 3 por factor, así cada cuestionario sortea 2 distintas. Cada pregunta tiene una opción de respuesta que le corresponde: verdadero o falso, una escala de valoración, una de frecuencia o frases propias de la pregunta, como en el ejemplo de LEALTAD del enunciado.
@@ -169,9 +169,9 @@ Los errores de negocio responden `400` con `{ "error": "...", "detalles": ["..."
 | CU027 | `GET /api/reportes/comparativo/candidatos?puestoId=` y `GET /api/reportes/comparativo?cuestionarioId=` |
 | CU028 | `GET /api/reportes/puestos?codigo=&nombre=&empresa=` |
 | CU028 | `GET /api/reportes/puestos/{puestoId}/evaluaciones` |
-| CU028 | `GET /api/reportes/orden-merito?puestoId=&evaluacion=TODAS&emitidoPor=` |
+| CU028 | `GET /api/reportes/orden-merito?puestoId=&evaluacion=TODAS&emitidoPor=` (`evaluacion` acepta también uno o más códigos: `EVA-001,EVA-002`) |
 
-Una **evaluación** es el grupo de cuestionarios que se generan juntos en el CU025 para un puesto: comparten la fecha de creación y se numeran `EVA-001`, `EVA-002`, ... por puesto.
+Una **evaluación** es la que genera el CU025 al presionar Finalizar (tabla `evaluacion`): agrupa los cuestionarios creados en ese momento y se numera dentro del puesto (`EVA-001`, `EVA-002`, ...). Al generarse guarda una copia de las preguntas que se pueden sortear, con su texto y la ponderación de cada opción (tablas `pregunta_evaluacion` y `ponderacion_evaluacion`). Todos sus cuestionarios se arman con ese modelo aunque después se modifique el catálogo de preguntas, como pide el requerimiento especial del CU025.
 
 ## Patrones de diseño
 
@@ -187,7 +187,7 @@ Una **evaluación** es el grupo de cuestionarios que se generan juntos en el CU0
 
 ## Pruebas unitarias y cobertura
 
-Pruebas de la capa de servicio con **JUnit 5 + Mockito** (186 tests). No necesitan PostgreSQL ni la clave de Gemini: los DAOs se reemplazan con mocks y la API de Gemini con un servidor HTTP local.
+Pruebas de la capa de servicio con **JUnit 5 + Mockito** (199 tests). No necesitan PostgreSQL ni la clave de Gemini: los DAOs se reemplazan con mocks y la API de Gemini con un servidor HTTP local.
 
 ```bash
 cd api

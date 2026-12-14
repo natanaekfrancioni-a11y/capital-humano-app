@@ -92,19 +92,34 @@ export interface Puesto {
   competencias: PuestoCompetencia[];
 }
 
+/** Pregunta del cuestionario como la ve el candidato, sin ponderaciones. */
+export interface PreguntaDelCuestionario {
+  id: number;
+  nombre: string;
+  enunciado: string;
+  opcionRespuesta: { detalles: DetalleOpcion[] };
+}
+
 export interface PreguntaCuestionario {
   id: number;
-  pregunta: Pregunta;
-  factor: Factor;
-  competencia: Competencia;
+  pregunta: PreguntaDelCuestionario;
   nroBloque: number;
   ordenVisual: number;
   respondida: boolean;
 }
 
+/** Evaluación a la que pertenece el cuestionario. */
+export interface EvaluacionDelCuestionario {
+  id: number;
+  nroEvaluacion: number;
+  codigo: string;
+  fechaCreacion: string;
+}
+
 export interface Cuestionario {
   id: number;
   candidato: Candidato;
+  evaluacion: EvaluacionDelCuestionario;
   puesto: Puesto;
   claveAcceso: string;
   estado: EstadoCuestionario;
